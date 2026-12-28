@@ -30,6 +30,7 @@ import { useCartStore } from '@/stores/cartStore';
 import { useWishlistStore } from '@/stores/wishlistStore';
 import { useAuthStore } from '@/stores/authStore';
 import { useProductStore } from '@/stores/productStore';
+import { useHideOnScroll } from '@/hooks/useHideOnScroll';
 import BrandLogo from '@/components/common/BrandLogo';
 import ThemeToggle from '@/components/common/ThemeToggle';
 import LanguageToggle from '@/components/common/LanguageToggle';
@@ -41,6 +42,7 @@ import toast from 'react-hot-toast';
 
 export default function Navbar() {
   const navigate = useNavigate();
+  const scrolledDown = useHideOnScroll();
   const [mobileOpen, setMobileOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedCategory, setSelectedCategory] = useState('all');
@@ -194,7 +196,7 @@ export default function Navbar() {
       </div>
 
       {/* Main Navigation Bar */}
-      <header className="bg-[var(--color-brand-surface)] border-b border-[var(--color-brand-border)] sticky top-0 z-50 shadow-xs transition-colors">
+      <header className={`bg-[var(--color-brand-surface)] border-b border-[var(--color-brand-border)] sticky top-0 z-50 shadow-xs transition-[transform,background-color] duration-300 focus-within:translate-y-0 ${scrolledDown && !isMobileSearchVisible && !mobileOpen ? 'max-lg:-translate-y-full' : ''}`}>
         <div className="container-main py-2 sm:py-2.5">
           <div className="flex items-center gap-2 sm:gap-3 justify-between">
             {/* Left: Hamburger + Logo + Location */}

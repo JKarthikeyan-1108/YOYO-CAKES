@@ -2,7 +2,8 @@ import { describe, it, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import express from 'express';
 import http from 'node:http';
-import ordersRouter from '../routes/orders';
+import ordersRouter, { resolveAndValidateServerCoupon } from '../routes/orders';
+import { PROMO_OFFERS } from '../config/offers';
 import { auth as firebaseAdminAuth } from '../firebaseAdmin';
 import { computeRazorpaySignature } from '../services/razorpayService';
 
@@ -129,20 +130,49 @@ describe('Express Orders Security, Promo Validation & Razorpay Endpoints', () =>
     assert.equal(goodData.discount, 40);
   });
 
-  it('rejects inactive promo code NEWYEAR10 and unknown product IDs on /create-razorpay-order', async () => {
-    const inactiveResp = await originalFetch(`${baseUrl}/api/orders/create-razorpay-order`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        items: [{ id: 'cake-002', quantity: 3 }],
-        fulfillment: 'pickup',
-        couponCode: 'NEWYEAR10',
-      }),
+  it('rejects inactive promo codes, enforces NEWYEAR10 & PONGAL15 IST rules, and rejects unknown product IDs on /create-razorpay-order', async () => {
+    const newYearOffer = PROMO_OFFERS.find((o) => o.code === 'NEWYEAR10')!;
+    const pongalOffer = PROMO_OFFERS.find((o) => o.code === 'PONGAL15')!;
+    assert.equal(newYearOffer.active, true);
+    assert.equal(pongalOffer.active, true);
+
+    // Server coupon validation honours active festive windows & caps
+    const nyValid = await resolveAndValidateServerCoupon('NEWYEAR10', 1500, new Date('2026-12-30T10:00:00.000Z'));
+    assert.equal(nyValid.valid, true);
+    assert.equal(nyValid.discount, 100);
+
+    const pongalValid = await resolveAndValidateServerCoupon('PONGAL15', 2000, new Date('2027-01-12T10:00:00.000Z'));
+    assert.equal(pongalValid.valid, true);
+    assert.equal(pongalValid.discount, 150);
+
+    // Temporarily add an inactive promo code to verify HTTP endpoint rejection regardless of wall clock date
+    PROMO_OFFERS.push({
+      code: 'INACTIVE_TEST',
+      label: 'Inactive Test Offer',
+      discountPercentage: 25,
+      maxDiscount: 200,
+      minOrderAmount: 100,
+      startDate: '2025-01-01',
+      endDate: '2099-12-31',
+      active: false,
     });
-    assert.equal(inactiveResp.status, 400);
-    const inactiveData = (await inactiveResp.json()) as any;
-    assert.equal(inactiveData.error, 'InvalidCoupon');
-    assert.match(inactiveData.message, /inactive/i);
+    try {
+      const inactiveResp = await originalFetch(`${baseUrl}/api/orders/create-razorpay-order`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          items: [{ id: 'cake-002', quantity: 3 }],
+          fulfillment: 'pickup',
+          couponCode: 'INACTIVE_TEST',
+        }),
+      });
+      assert.equal(inactiveResp.status, 400);
+      const inactiveData = (await inactiveResp.json()) as any;
+      assert.equal(inactiveData.error, 'InvalidCoupon');
+      assert.match(inactiveData.message, /inactive/i);
+    } finally {
+      PROMO_OFFERS.pop();
+    }
 
     const unknownProdResp = await originalFetch(`${baseUrl}/api/orders/create-razorpay-order`, {
       method: 'POST',

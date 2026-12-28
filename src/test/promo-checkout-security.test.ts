@@ -79,7 +79,7 @@ describe('Promo Offers, Address Config, Checkout Sync & Payment Security', () =>
       );
     });
 
-    it('keeps NEWYEAR10 and PONGAL15 inactive by default with exact rules', () => {
+    it('enables NEWYEAR10 and PONGAL15 with exact confirmed rules', () => {
       const newYear = PROMO_OFFERS.find((o) => o.code === 'NEWYEAR10')!;
       const pongal = PROMO_OFFERS.find((o) => o.code === 'PONGAL15')!;
 
@@ -90,7 +90,7 @@ describe('Promo Offers, Address Config, Checkout Sync & Payment Security', () =>
         minOrderAmount: 400,
         startDate: '2026-12-29',
         endDate: '2027-01-03',
-        active: false,
+        active: true,
       });
 
       expect(pongal).toMatchObject({
@@ -100,16 +100,16 @@ describe('Promo Offers, Address Config, Checkout Sync & Payment Security', () =>
         minOrderAmount: 500,
         startDate: '2027-01-10',
         endDate: '2027-01-17',
-        active: false,
+        active: true,
       });
     });
   });
 
   describe('2. Promo Validation Rules (Asia/Kolkata Inclusive Dates)', () => {
-    // Test suite simulating festive offers when confirmed/active without mutating production config
-    const confirmedTestOffers: PromoOffer[] = PROMO_OFFERS.map((offer) =>
+    const confirmedTestOffers: PromoOffer[] = PROMO_OFFERS;
+    const inactiveTestOffers: PromoOffer[] = PROMO_OFFERS.map((offer) =>
       offer.code === 'NEWYEAR10' || offer.code === 'PONGAL15'
-        ? { ...offer, active: true }
+        ? { ...offer, active: false }
         : offer
     );
 
@@ -138,12 +138,12 @@ describe('Promo Offers, Address Config, Checkout Sync & Payment Security', () =>
       const duringNewYear = new Date('2026-12-30T10:00:00.000Z');
       const duringPongal = new Date('2027-01-12T10:00:00.000Z');
 
-      const nyInactive = validatePromoCode('NEWYEAR10', 1000, PROMO_OFFERS, duringNewYear);
+      const nyInactive = validatePromoCode('NEWYEAR10', 1000, inactiveTestOffers, duringNewYear);
       expect(nyInactive.valid).toBe(false);
       expect(nyInactive.reason).toBe('inactive');
       expect(nyInactive.message.toLowerCase()).toContain('inactive');
 
-      const pongalInactive = validatePromoCode('PONGAL15', 1000, PROMO_OFFERS, duringPongal);
+      const pongalInactive = validatePromoCode('PONGAL15', 1000, inactiveTestOffers, duringPongal);
       expect(pongalInactive.valid).toBe(false);
       expect(pongalInactive.reason).toBe('inactive');
       expect(pongalInactive.message.toLowerCase()).toContain('inactive');
@@ -226,23 +226,25 @@ describe('Promo Offers, Address Config, Checkout Sync & Payment Security', () =>
     });
 
     it('filters active & currently valid offers for cart and banner display', () => {
-      // With default inactive festive offers, banner excludes NEWYEAR10 and PONGAL15
-      const defaultDuringNY = getActiveValidOffers(new Date('2026-12-30T10:00:00.000Z'));
-      expect(defaultDuringNY.map((o) => o.code)).not.toContain('NEWYEAR10');
-      expect(defaultDuringNY.map((o) => o.code)).not.toContain('PONGAL15');
-
-      // When confirmed active, NEWYEAR10 appears only within 29 Dec..3 Jan IST
-      const activeDuringNY = getActiveValidOffers(
+      // Inactive festive offers are excluded even inside their date window
+      const inactiveDuringNY = getActiveValidOffers(
         new Date('2026-12-30T10:00:00.000Z'),
-        confirmedTestOffers
+        inactiveTestOffers
       );
+      expect(inactiveDuringNY.map((o) => o.code)).not.toContain('NEWYEAR10');
+      expect(inactiveDuringNY.map((o) => o.code)).not.toContain('PONGAL15');
+
+      // Confirmed active NEWYEAR10 appears within 29 Dec..3 Jan IST while PONGAL15 waits for 10 Jan
+      const activeDuringNY = getActiveValidOffers(new Date('2026-12-30T10:00:00.000Z'));
       expect(activeDuringNY.map((o) => o.code)).toContain('NEWYEAR10');
       expect(activeDuringNY.map((o) => o.code)).not.toContain('PONGAL15');
 
-      const activeAfterNY = getActiveValidOffers(
-        new Date('2027-01-05T10:00:00.000Z'),
-        confirmedTestOffers
-      );
+      // Confirmed active PONGAL15 appears within 10 Jan..17 Jan IST after NEWYEAR10 expires
+      const activeDuringPongal = getActiveValidOffers(new Date('2027-01-12T10:00:00.000Z'));
+      expect(activeDuringPongal.map((o) => o.code)).toContain('PONGAL15');
+      expect(activeDuringPongal.map((o) => o.code)).not.toContain('NEWYEAR10');
+
+      const activeAfterNY = getActiveValidOffers(new Date('2027-01-05T10:00:00.000Z'));
       expect(activeAfterNY.map((o) => o.code)).not.toContain('NEWYEAR10');
     });
 
@@ -351,13 +353,13 @@ describe('Promo Offers, Address Config, Checkout Sync & Payment Security', () =>
         expect(res.valid).toBe(true);
         expect(useCartStore.getState().getDiscount()).toBe(50);
 
-        // Trying to apply inactive NEWYEAR10 is rejected and replaces no valid checkout with bad discount
+        // Trying to apply a code whose minimum requirement isn't met (₹300 < ₹600 for SWEET20) is rejected
         await expect(
           recalculateOrderBeforeConfirmation({
             items: useCartStore.getState().items,
-            couponCode: 'NEWYEAR10',
+            couponCode: 'SWEET20',
           })
-        ).rejects.toThrow(/inactive/i);
+        ).rejects.toThrow(/₹600/);
       } finally {
         fetchSpy.mockRestore();
       }
@@ -392,20 +394,33 @@ describe('Promo Offers, Address Config, Checkout Sync & Payment Security', () =>
   });
 
   describe('5. Storefront Banner, Cart & Checkout UI Sync', () => {
-    it('shows only currently valid offers in HomePage banner and CartPage, hiding inactive NEWYEAR10 & PONGAL15', () => {
+    it('shows only currently valid offers in HomePage banner before vs during festive windows', () => {
+      vi.useFakeTimers({ toFake: ['Date'] });
       try {
+        // Before 29 Dec 2026 IST: only evergreen offers appear
+        vi.setSystemTime(new Date('2026-12-28T10:00:00.000Z'));
         render(React.createElement(MemoryRouter, null, React.createElement(HomePage)));
         expect(screen.getByText('YOYO10')).toBeInTheDocument();
         expect(screen.getByText('FIRST50')).toBeInTheDocument();
         expect(screen.getByText('SWEET20')).toBeInTheDocument();
         expect(screen.queryByText('NEWYEAR10')).not.toBeInTheDocument();
         expect(screen.queryByText('PONGAL15')).not.toBeInTheDocument();
+        cleanup();
+
+        // Inside New Year window (30 Dec 2026 IST): NEWYEAR10 appears, PONGAL15 stays hidden
+        vi.setSystemTime(new Date('2026-12-30T10:00:00.000Z'));
+        render(React.createElement(MemoryRouter, null, React.createElement(HomePage)));
+        expect(screen.getByText('NEWYEAR10')).toBeInTheDocument();
+        expect(screen.queryByText('PONGAL15')).not.toBeInTheDocument();
       } finally {
         cleanup();
+        vi.useRealTimers();
       }
     });
 
     it('renders matching subtotal, promo discount, and total on both CartPage and CheckoutPage', async () => {
+      vi.useFakeTimers({ toFake: ['Date'] });
+      vi.setSystemTime(new Date('2026-12-28T10:00:00.000Z'));
       const matilda = getProductById('cake-002')!; // ₹200
       useCartStore.getState().addItem(matilda, 3); // ₹600
       await useCartStore.getState().applyCoupon('SWEET20'); // -₹120 => total ₹480
@@ -439,6 +454,7 @@ describe('Promo Offers, Address Config, Checkout Sync & Payment Security', () =>
         expect(screen.getByRole('button', { name: /Pay ₹480 & Confirm/i })).toBeInTheDocument();
       } finally {
         cleanup();
+        vi.useRealTimers();
         useAuthStore.setState({ user: null });
       }
     });

@@ -73,7 +73,7 @@ export const PROMO_OFFERS: PromoOffer[] = [
     minOrderAmount: 400,
     startDate: '2026-12-29',
     endDate: '2027-01-03',
-    active: false,
+    active: true,
   },
   {
     code: 'PONGAL15',
@@ -83,7 +83,7 @@ export const PROMO_OFFERS: PromoOffer[] = [
     minOrderAmount: 500,
     startDate: '2027-01-10',
     endDate: '2027-01-17',
-    active: false,
+    active: true,
   },
 ];
 

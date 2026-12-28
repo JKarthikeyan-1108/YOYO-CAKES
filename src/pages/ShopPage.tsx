@@ -261,8 +261,8 @@ export default function ShopPage() {
         </div>
       </div>
 
-      {/* Quick Category Filter Shortcut Pills Strip (Mobile & Desktop) */}
-      <div className="bg-[var(--color-brand-surface-elevated)] border-b border-[var(--color-brand-border)] py-2.5">
+      {/* Quick Category Filter Shortcut Pills Strip (Mobile & Tablet) */}
+      <div className="lg:hidden bg-[var(--color-brand-surface-elevated)] border-b border-[var(--color-brand-border)] py-2.5">
         <div className="container-main px-4">
           <div className="flex items-center gap-2 overflow-x-auto pb-1 scrollbar-none">
             <button

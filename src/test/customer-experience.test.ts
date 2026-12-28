@@ -308,62 +308,68 @@ describe('Customer Experience Features A–F', () => {
 
   describe('D & E. One-Tap Valid Offers, Shortfall Prompt & Per-Cake 30-Char Messages', () => {
     it('shows Add ₹X more to use CODE below minimum, only active valid codes as buttons, and edits separate 30-char cake messages with preview across Cart and Checkout', async () => {
-      const dreamCake = getProductById('cake-001')!; // ₹150
-      useCartStore.getState().addItem(dreamCake, 1);
+      vi.useFakeTimers({ toFake: ['Date'] });
+      vi.setSystemTime(new Date('2026-12-28T10:00:00.000Z'));
+      try {
+        const dreamCake = getProductById('cake-001')!; // ₹150
+        useCartStore.getState().addItem(dreamCake, 1);
 
-      const cartView = render(React.createElement(MemoryRouter, null, React.createElement(CartPage)));
+        const cartView = render(React.createElement(MemoryRouter, null, React.createElement(CartPage)));
 
-      // At ₹150: all 3 valid offers are below minimum (200, 300, 600); NEWYEAR10/PONGAL15 hidden
-      expect(screen.getByText('Add ₹50 more to use YOYO10')).toBeInTheDocument();
-      expect(screen.getByText('Add ₹150 more to use FIRST50')).toBeInTheDocument();
-      expect(screen.getByText('Add ₹450 more to use SWEET20')).toBeInTheDocument();
-      expect(screen.queryByText(/NEWYEAR10/i)).not.toBeInTheDocument();
-      expect(screen.queryByText(/PONGAL15/i)).not.toBeInTheDocument();
+        // At ₹150 on 28 Dec: all 3 active-window offers are below minimum (200, 300, 600); future festive codes hidden
+        expect(screen.getByText('Add ₹50 more to use YOYO10')).toBeInTheDocument();
+        expect(screen.getByText('Add ₹150 more to use FIRST50')).toBeInTheDocument();
+        expect(screen.getByText('Add ₹450 more to use SWEET20')).toBeInTheDocument();
+        expect(screen.queryByText(/NEWYEAR10/i)).not.toBeInTheDocument();
+        expect(screen.queryByText(/PONGAL15/i)).not.toBeInTheDocument();
 
-      // Increase qty to 2 (₹300): YOYO10 and FIRST50 become clickable buttons, SWEET20 shows Add ₹300 more
-      cartView.unmount();
-      useCartStore.getState().updateQuantity('cake-001', 2);
+        // Increase qty to 2 (₹300): YOYO10 and FIRST50 become clickable buttons, SWEET20 shows Add ₹300 more
+        cartView.unmount();
+        useCartStore.getState().updateQuantity('cake-001', 2);
 
-      render(React.createElement(MemoryRouter, null, React.createElement(CartPage)));
-      expect(screen.getByRole('button', { name: 'FIRST50 (₹50 OFF)' })).toBeInTheDocument();
-      expect(screen.getByText('Add ₹300 more to use SWEET20')).toBeInTheDocument();
+        render(React.createElement(MemoryRouter, null, React.createElement(CartPage)));
+        expect(screen.getByRole('button', { name: 'FIRST50 (₹50 OFF)' })).toBeInTheDocument();
+        expect(screen.getByText('Add ₹300 more to use SWEET20')).toBeInTheDocument();
 
-      fireEvent.click(screen.getByRole('button', { name: 'FIRST50 (₹50 OFF)' }));
-      await waitFor(() => {
-        expect(screen.getByText(/Promo "FIRST50" applied \(-₹50\)/i)).toBeInTheDocument();
-      });
+        fireEvent.click(screen.getByRole('button', { name: 'FIRST50 (₹50 OFF)' }));
+        await waitFor(() => {
+          expect(screen.getByText(/Promo "FIRST50" applied \(-₹50\)/i)).toBeInTheDocument();
+        });
 
-      // E. Two Dream Cakes get two separate cake message inputs capped at 30 chars + live previews
-      const msg1Input = screen.getByTestId('cart-cake-message-cake-001-0') as HTMLInputElement;
-      const msg2Input = screen.getByTestId('cart-cake-message-cake-001-1') as HTMLInputElement;
+        // E. Two Dream Cakes get two separate cake message inputs capped at 30 chars + live previews
+        const msg1Input = screen.getByTestId('cart-cake-message-cake-001-0') as HTMLInputElement;
+        const msg2Input = screen.getByTestId('cart-cake-message-cake-001-1') as HTMLInputElement;
 
-      fireEvent.change(msg1Input, { target: { value: 'Happy Birthday to My Dearest Friend!' } }); // 36 chars -> 30
-      fireEvent.change(msg2Input, { target: { value: 'Congrats Rahul!' } });
+        fireEvent.change(msg1Input, { target: { value: 'Happy Birthday to My Dearest Friend!' } }); // 36 chars -> 30
+        fireEvent.change(msg2Input, { target: { value: 'Congrats Rahul!' } });
 
-      expect(msg1Input.value.length).toBe(30);
-      expect(msg1Input.value).toBe('Happy Birthday to My Dearest F');
-      expect(msg2Input.value).toBe('Congrats Rahul!');
-      expect(screen.getByTestId('cart-cake-message-cake-001-0-preview')).toHaveTextContent(
-        'Happy Birthday to My Dearest F'
-      );
-      expect(screen.getByTestId('cart-cake-message-cake-001-1-preview')).toHaveTextContent(
-        'Congrats Rahul!'
-      );
+        expect(msg1Input.value.length).toBe(30);
+        expect(msg1Input.value).toBe('Happy Birthday to My Dearest F');
+        expect(msg2Input.value).toBe('Congrats Rahul!');
+        expect(screen.getByTestId('cart-cake-message-cake-001-0-preview')).toHaveTextContent(
+          'Happy Birthday to My Dearest F'
+        );
+        expect(screen.getByTestId('cart-cake-message-cake-001-1-preview')).toHaveTextContent(
+          'Congrats Rahul!'
+        );
 
-      cleanup();
+        cleanup();
 
-      // Verify both independent messages remain editable in CheckoutPage and update store
-      render(React.createElement(MemoryRouter, null, React.createElement(CheckoutPage)));
-      const chkMsg1 = screen.getByTestId('checkout-cake-message-cake-001-0') as HTMLInputElement;
-      const chkMsg2 = screen.getByTestId('checkout-cake-message-cake-001-1') as HTMLInputElement;
-      expect(chkMsg1.value).toBe('Happy Birthday to My Dearest F');
-      expect(chkMsg2.value).toBe('Congrats Rahul!');
+        // Verify both independent messages remain editable in CheckoutPage and update store
+        render(React.createElement(MemoryRouter, null, React.createElement(CheckoutPage)));
+        const chkMsg1 = screen.getByTestId('checkout-cake-message-cake-001-0') as HTMLInputElement;
+        const chkMsg2 = screen.getByTestId('checkout-cake-message-cake-001-1') as HTMLInputElement;
+        expect(chkMsg1.value).toBe('Happy Birthday to My Dearest F');
+        expect(chkMsg2.value).toBe('Congrats Rahul!');
 
-      fireEvent.change(chkMsg2, { target: { value: 'Edited in Checkout' } });
-      expect(useCartStore.getState().items[0].cakeMessages).toEqual([
-        'Happy Birthday to My Dearest F',
-        'Edited in Checkout',
-      ]);
+        fireEvent.change(chkMsg2, { target: { value: 'Edited in Checkout' } });
+        expect(useCartStore.getState().items[0].cakeMessages).toEqual([
+          'Happy Birthday to My Dearest F',
+          'Edited in Checkout',
+        ]);
+      } finally {
+        vi.useRealTimers();
+      }
     });
   });
 

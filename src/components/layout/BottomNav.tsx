@@ -1,5 +1,7 @@
 import { Link, useLocation } from 'react-router-dom';
-import { Home, Search, Package, User } from 'lucide-react';
+import { Home, Search, Package, User, ShoppingCart } from 'lucide-react';
+import { useCartStore } from '@/stores/cartStore';
+import { useHideOnScroll } from '@/hooks/useHideOnScroll';
 import { useAuthStore } from '@/stores/authStore';
 import { triggerHaptic } from '@/services/mobileService';
 
@@ -24,6 +26,12 @@ const NAV_ITEMS: NavItem[] = [
     match: (pathname) => pathname === '/shop' || pathname.startsWith('/product/'),
   },
   {
+    to: '/cart',
+    label: 'Cart',
+    icon: ShoppingCart,
+    match: (pathname) => pathname === '/cart',
+  },
+  {
     to: '/orders',
     label: 'Orders',
     icon: Package,
@@ -44,19 +52,32 @@ const NAV_ITEMS: NavItem[] = [
 export default function BottomNav() {
   const location = useLocation();
   const user = useAuthStore((s) => s.user);
+  const cartCount = useCartStore((s) => s.getItemCount());
+  const hidden = useHideOnScroll();
 
   // Hide on admin routes and focused checkout funnel to avoid obscuring place-order buttons
   if (location.pathname.startsWith('/admin') || location.pathname === '/checkout') {
     return null;
   }
 
+  const activeIndex = NAV_ITEMS.findIndex((i) => i.match(location.pathname, location.search));
+
   return (
     <nav
-      className="lg:hidden fixed bottom-0 left-0 right-0 z-50 bg-[var(--color-brand-surface)] border-t border-[var(--color-brand-border)] shadow-[0_-2px_10px_rgba(0,0,0,0.06)] transition-colors"
+      className={`lg:hidden fixed bottom-0 left-0 right-0 z-50 bg-[var(--color-brand-surface)] border-t border-[var(--color-brand-border)] shadow-[0_-2px_10px_rgba(0,0,0,0.06)] transition-[transform,background-color] duration-300 focus-within:translate-y-0 ${hidden ? 'translate-y-full' : 'translate-y-0'}`}
       aria-label="Mobile navigation"
       style={{ paddingBottom: 'env(safe-area-inset-bottom)' }}
     >
-        <div className="flex items-center justify-around h-14 max-w-lg mx-auto">
+        <div className="relative flex items-center justify-around h-14 max-w-lg mx-auto">
+          {activeIndex >= 0 && (
+            <span
+              aria-hidden="true"
+              className="absolute top-1 bottom-1 left-0 px-1.5 transition-transform duration-300 ease-out"
+              style={{ width: `${100 / NAV_ITEMS.length}%`, transform: `translateX(${activeIndex * 100}%)` }}
+            >
+              <span className="block h-full rounded-2xl bg-[var(--color-brand-primary)]/15" />
+            </span>
+          )}
           {NAV_ITEMS.map(({ to, label, icon: Icon, match }) => {
             const active = match(location.pathname, location.search);
             // If user is not logged in and taps profile/orders, deep link to login with return redirect
@@ -84,6 +105,11 @@ export default function BottomNav() {
                     strokeWidth={active ? 2.5 : 2}
                     className={active ? 'text-[var(--color-brand-primary-dark)] dark:text-[var(--color-brand-primary)]' : ''}
                   />
+                  {label === 'Cart' && cartCount > 0 && (
+                    <span className="absolute -top-1.5 -right-2.5 min-w-4 h-4 px-1 rounded-full bg-[var(--color-brand-primary)] text-[#1E1008] text-[10px] font-bold flex items-center justify-center">
+                      {cartCount}
+                    </span>
+                  )}
                 </div>
                 <span
                   className={`text-[10px] leading-tight ${
