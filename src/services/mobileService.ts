@@ -137,8 +137,8 @@ export function initHapticListeners(): () => void {
 /**
  * Synchronizes the native status bar theme color on iOS / Android.
  */
-export async function syncMobileStatusBar(isDark: boolean): Promise<void> {
-  const color = isDark ? '#17110F' : '#FFF8F0';
+export async function syncMobileStatusBar(isDark: boolean, overrideColor?: string): Promise<void> {
+  const color = overrideColor || (isDark ? '#17110F' : '#FFF8F0');
 
   // 1. Sync native Capacitor StatusBar plugin if available
   try {
@@ -152,12 +152,12 @@ export async function syncMobileStatusBar(isDark: boolean): Promise<void> {
     // Ignore error on platforms without native status bar
   }
 
-  // 2. Sync browser HTML theme-color meta tag
+  // 2. Sync browser HTML theme-color meta tag(s)
   if (typeof document !== 'undefined') {
-    const metaThemeColor = document.querySelector('meta[name="theme-color"]');
-    if (metaThemeColor) {
-      metaThemeColor.setAttribute('content', color);
-    }
+    const metaThemeTags = document.querySelectorAll('meta[name="theme-color"]');
+    metaThemeTags.forEach((tag) => {
+      tag.setAttribute('content', color);
+    });
   }
 }
 

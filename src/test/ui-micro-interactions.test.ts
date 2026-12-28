@@ -177,30 +177,48 @@ describe('Video UI Micro-Interactions & Auth/Map Enhancements', () => {
     }
   });
 
-  it('LoginPage morphs in-place with sweeping liquid-wave ribbons between Login, Sign Up, and Forgot Password', () => {
+  it('LoginPage morphs in-place with sweeping liquid-wave ribbons, brand headlines, and theme-color sync', () => {
+    const metaTag = document.createElement('meta');
+    metaTag.setAttribute('name', 'theme-color');
+    metaTag.setAttribute('content', '#FFF8F0');
+    document.head.appendChild(metaTag);
+
     useAuthStore.setState({ user: null, isAdmin: false, loading: false, initialized: true, error: null });
-    render(React.createElement(MemoryRouter, { initialEntries: ['/login'] }, React.createElement(LoginPage)));
+    const view = render(
+      React.createElement(MemoryRouter, { initialEntries: ['/login'] }, React.createElement(LoginPage))
+    );
 
-    // Initial Login state
-    expect(screen.getByRole('heading', { name: 'Welcome Back' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Log in' })).toBeInTheDocument();
-    expect(screen.queryByTestId('liquid-wave-ribbons')).toBeNull();
+    try {
+      // Initial Login state
+      expect(screen.getByRole('heading', { name: 'Welcome Back' })).toBeInTheDocument();
+      expect(screen.getByText('Pick up right where your cravings left off.')).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'Log in' })).toBeInTheDocument();
+      expect(screen.queryByTestId('liquid-wave-ribbons')).toBeNull();
+      expect(metaTag.getAttribute('content')).toBe('#6A4636');
 
-    // Morph in-place to Sign Up
-    fireEvent.click(screen.getByRole('button', { name: 'Sign up' }));
-    expect(screen.getByTestId('liquid-wave-ribbons')).toBeInTheDocument();
-    expect(screen.getByRole('heading', { name: /Create Something Sweet/i })).toBeInTheDocument();
-    expect(screen.getByLabelText('Full name')).toBeInTheDocument();
-    expect(screen.getByLabelText('Confirm password')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Create account' })).toBeInTheDocument();
+      // Morph in-place to Sign Up
+      fireEvent.click(screen.getByRole('button', { name: 'Sign up' }));
+      expect(screen.getByTestId('liquid-wave-ribbons')).toBeInTheDocument();
+      expect(screen.getByRole('heading', { name: /Create Your Sweet Account/i })).toBeInTheDocument();
+      expect(screen.getByLabelText('Full name')).toBeInTheDocument();
+      expect(screen.getByLabelText('Confirm password')).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'Create account' })).toBeInTheDocument();
+      expect(metaTag.getAttribute('content')).toBe('#B08463');
 
-    // Reverse morph back via Back chevron
-    fireEvent.click(screen.getByRole('button', { name: 'Back to Log in' }));
-    expect(screen.getByRole('heading', { name: 'Welcome Back' })).toBeInTheDocument();
+      // Reverse morph back via Back chevron
+      fireEvent.click(screen.getByRole('button', { name: 'Back to Log in' }));
+      expect(screen.getByRole('heading', { name: 'Welcome Back' })).toBeInTheDocument();
+      expect(metaTag.getAttribute('content')).toBe('#6A4636');
 
-    // In-place Forgot password mode (replaces dead /forgot-password route)
-    fireEvent.click(screen.getByRole('button', { name: 'Forgot password?' }));
-    expect(screen.getByRole('heading', { name: 'Reset Password' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Send reset code link' })).toBeInTheDocument();
+      // In-place Forgot password mode (replaces dead /forgot-password route)
+      fireEvent.click(screen.getByRole('button', { name: 'Forgot password?' }));
+      expect(screen.getByRole('heading', { name: 'Reset Password' })).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'Send reset code link' })).toBeInTheDocument();
+
+      view.unmount();
+      expect(metaTag.getAttribute('content')).toBe('#FFF8F0');
+    } finally {
+      metaTag.remove();
+    }
   });
 });

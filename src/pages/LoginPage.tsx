@@ -18,13 +18,14 @@ import {
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { useAuthStore } from '@/stores/authStore';
+import { useThemeStore } from '@/stores/themeStore';
 import BrandLogo from '@/components/common/BrandLogo';
 import {
   ProgressMorphButton,
   VerifiedScallopedBadge,
   PetalSpinner,
 } from '@/components/common/MicroInteractions';
-import { triggerHaptic } from '@/services/mobileService';
+import { triggerHaptic, syncMobileStatusBar } from '@/services/mobileService';
 
 type AuthPanelMode = 'login' | 'signup' | 'admin' | 'forgot';
 
@@ -233,6 +234,14 @@ export default function LoginPage({ initialMode = 'login' }: LoginPageProps) {
   const isAdminTab = mode === 'admin';
   const isForgot = mode === 'forgot';
 
+  // Dynamically sync browser theme-color & Capacitor StatusBar with active curved header
+  useEffect(() => {
+    void syncMobileStatusBar(!isSignUp, isSignUp ? '#B08463' : '#6A4636');
+    return () => {
+      void syncMobileStatusBar(useThemeStore.getState().resolvedTheme === 'dark');
+    };
+  }, [isSignUp]);
+
   // Curved Bezier divider geometry morphs gently on Login vs steeper diagonal wave on Sign Up
   const dividerPath = isSignUp
     ? 'M0,56 C160,104 380,10 720,42 C1040,72 1260,8 1440,26 L1440,120 L0,120 Z'
@@ -320,11 +329,11 @@ export default function LoginPage({ initialMode = 'login' }: LoginPageProps) {
           <div className="lg:col-span-7 flex flex-col justify-between bg-[var(--color-brand-surface)]">
             {/* Curved Liquid-Wave Morph Header (All Viewports) */}
             <div
-              className="relative px-6 sm:px-9 pt-6 pb-14 overflow-hidden text-white"
+              className={`relative px-6 sm:px-9 pt-6 pb-14 overflow-hidden ${isSignUp ? 'text-[#2B150C]' : 'text-white'}`}
               style={{
                 background: isSignUp
-                  ? 'linear-gradient(135deg, #5C3523 0%, #7F5643 55%, #3E2114 100%)'
-                  : 'linear-gradient(135deg, #17110F 0%, #2B150C 60%, #3B2014 100%)',
+                  ? 'linear-gradient(135deg, #B08463 0%, #C9A184 55%, #A67B5B 100%)'
+                  : 'linear-gradient(135deg, #6A4636 0%, #7F5643 55%, #5B3B2D 100%)',
                 transition: 'background 0.65s cubic-bezier(0.65, 0, 0.35, 1)',
               }}
             >
@@ -335,7 +344,11 @@ export default function LoginPage({ initialMode = 'login' }: LoginPageProps) {
                     type="button"
                     onClick={() => switchMode('login')}
                     aria-label="Back to Log in"
-                    className="inline-flex items-center gap-1 px-2.5 py-1.5 -ml-2 rounded-xl bg-white/10 hover:bg-white/20 text-white text-xs font-bold transition-all cursor-pointer animate-fade-in"
+                    className={`inline-flex items-center gap-1 px-2.5 py-1.5 -ml-2 rounded-xl text-xs font-bold transition-all cursor-pointer animate-fade-in ${
+                      isSignUp
+                        ? 'bg-[#2B150C]/10 hover:bg-[#2B150C]/18 text-[#2B150C]'
+                        : 'bg-white/10 hover:bg-white/20 text-white'
+                    }`}
                   >
                     <ChevronLeft size={17} />
                     <span>Back</span>
@@ -350,7 +363,7 @@ export default function LoginPage({ initialMode = 'login' }: LoginPageProps) {
                 )}
 
                 {!isSignUp && !isForgot && (
-                  <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-white/10 border border-white/15 text-[10px] font-bold tracking-wider uppercase text-[#E5B88F]">
+                  <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-white/10 border border-white/15 text-[10px] font-bold tracking-wider uppercase text-[#F3E2D0]">
                     {isAdminTab ? 'Staff Portal' : 'Member Access'}
                   </span>
                 )}
@@ -360,10 +373,10 @@ export default function LoginPage({ initialMode = 'login' }: LoginPageProps) {
               <div className="relative z-20 min-h-[76px] flex flex-col justify-end">
                 {isSignUp ? (
                   <div key="headline-signup" className="animate-fade-in">
-                    <h1 className="font-heading text-3xl sm:text-4xl font-black leading-[1.04] tracking-tight text-white">
+                    <h1 className="font-heading text-3xl sm:text-4xl font-black leading-[1.04] tracking-tight text-[#2B150C]">
                       <span className="block">Create</span>
-                      <span className="block">Something</span>
-                      <span className="block text-[#FFD814]">Sweet</span>
+                      <span className="block">Your Sweet</span>
+                      <span className="block">Account</span>
                     </h1>
                   </div>
                 ) : isForgot ? (
@@ -371,7 +384,7 @@ export default function LoginPage({ initialMode = 'login' }: LoginPageProps) {
                     <h1 className="font-heading text-2xl sm:text-3xl font-black text-white tracking-tight">
                       Reset Password
                     </h1>
-                    <p className="text-xs text-white/80 mt-1">
+                    <p className="text-xs text-white/85 mt-1">
                       Enter your email and we will send you a password reset link.
                     </p>
                   </div>
@@ -380,10 +393,10 @@ export default function LoginPage({ initialMode = 'login' }: LoginPageProps) {
                     <h1 className="font-heading text-2xl sm:text-3xl font-black text-white tracking-tight">
                       {isAdminTab ? 'Administrator Login' : 'Welcome Back'}
                     </h1>
-                    <p className="text-xs text-white/80 mt-1">
+                    <p className="text-xs text-white/85 mt-1">
                       {isAdminTab
                         ? 'Secure dashboard access to manage products, pricing & orders.'
-                        : 'Pick up right where you left off with YOYO CAKES.'}
+                        : 'Pick up right where your cravings left off.'}
                     </p>
                   </div>
                 )}
@@ -398,10 +411,10 @@ export default function LoginPage({ initialMode = 'login' }: LoginPageProps) {
                   className="absolute inset-x-0 -bottom-2 h-24 pointer-events-none z-10"
                 >
                   {[
-                    { color: 'rgba(127, 86, 67, 0.58)', delay: '0ms', path: 'M0,58 C240,12 520,108 920,34 C1180,-10 1320,76 1440,36 L1440,120 L0,120 Z' },
-                    { color: 'rgba(201, 161, 132, 0.52)', delay: '55ms', path: 'M0,70 C300,110 620,16 1020,60 C1220,84 1340,20 1440,48 L1440,120 L0,120 Z' },
-                    { color: 'rgba(229, 184, 143, 0.45)', delay: '110ms', path: 'M0,44 C380,96 760,24 1140,78 C1290,98 1380,34 1440,56 L1440,120 L0,120 Z' },
-                    { color: 'rgba(255, 248, 240, 0.36)', delay: '165ms', path: 'M0,66 C420,26 840,96 1440,40 L1440,120 L0,120 Z' },
+                    { color: 'rgba(91, 59, 45, 0.62)', delay: '0ms', path: 'M0,58 C240,12 520,108 920,34 C1180,-10 1320,76 1440,36 L1440,120 L0,120 Z' },
+                    { color: 'rgba(166, 123, 91, 0.56)', delay: '55ms', path: 'M0,70 C300,110 620,16 1020,60 C1220,84 1340,20 1440,48 L1440,120 L0,120 Z' },
+                    { color: 'rgba(220, 188, 161, 0.52)', delay: '110ms', path: 'M0,44 C380,96 760,24 1140,78 C1290,98 1380,34 1440,56 L1440,120 L0,120 Z' },
+                    { color: 'rgba(243, 226, 208, 0.45)', delay: '165ms', path: 'M0,66 C420,26 840,96 1440,40 L1440,120 L0,120 Z' },
                   ].map((ribbon, idx) => (
                     <svg
                       key={idx}
