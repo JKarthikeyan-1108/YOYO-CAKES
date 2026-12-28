@@ -23,6 +23,26 @@ if (!admin.apps.length) {
 
 const db = admin.firestore();
 
+/**
+ * Resolve Razorpay credentials from environment variables or Firebase Functions config.
+ * Never hardcode secrets in source control.
+ */
+function getRazorpayCredentials() {
+  const keyId =
+    process.env.RAZORPAY_KEY_ID ||
+    functions.config().razorpay?.key_id ||
+    '';
+  const keySecret =
+    process.env.RAZORPAY_KEY_SECRET ||
+    functions.config().razorpay?.key_secret ||
+    '';
+  const webhookSecret =
+    process.env.RAZORPAY_WEBHOOK_SECRET ||
+    functions.config().razorpay?.webhook_secret ||
+    '';
+  return { keyId, keySecret, webhookSecret };
+}
+
 // 1. TRUSTED BACKEND OPERATION: ASSIGN ADMIN ROLE
 export const setAdminClaim = functions.https.onCall(async (data, context) => {
   // Only existing admins or the designated master bootstrap email can assign admin roles
@@ -64,13 +84,10 @@ export const createRazorpayOrder = functions.https.onCall(async (data, _context)
     throw new functions.https.HttpsError('invalid-argument', 'Valid amount in paise is required.');
   }
 
-  const razorpayKeyId =
-    process.env.RAZORPAY_KEY_ID || functions.config().razorpay?.key_id || 'rzp_test_TqdFLu86McgUpk';
-  const razorpayKeySecret =
-    process.env.RAZORPAY_KEY_SECRET || functions.config().razorpay?.key_secret || 'C4UeCUB2rlwuLftJ3cbvZtwt';
+  const { keyId: razorpayKeyId, keySecret: razorpayKeySecret } = getRazorpayCredentials();
 
   if (!razorpayKeyId || !razorpayKeySecret) {
-    // If running in development/demo mode without live Razorpay keys, return a test order
+    // Demo / offline mode: return a simulated test order so the frontend can still flow
     const testOrderId = `order_test_${Date.now().toString(36)}`;
     return {
       id: testOrderId,
@@ -120,12 +137,11 @@ export const verifyRazorpayPayment = functions.https.onCall(async (data, context
     );
   }
 
-  const razorpayKeySecret =
-    process.env.RAZORPAY_KEY_SECRET || functions.config().razorpay?.key_secret || 'C4UeCUB2rlwuLftJ3cbvZtwt';
+  const { keySecret: razorpayKeySecret } = getRazorpayCredentials();
 
   let isValid = false;
   if (!razorpayKeySecret) {
-    // In demo environment without configured secret, verify formatted IDs
+    // Demo environment without configured secret: accept well-formed test payment IDs
     isValid = razorpayPaymentId.startsWith('pay_');
   } else {
     const generatedSignature = crypto
@@ -239,22 +255,23 @@ export const razorpayWebhook = functions.https.onRequest(async (req, res) => {
     return;
   }
 
-  const webhookSecret =
-    process.env.RAZORPAY_WEBHOOK_SECRET ||
-    functions.config().razorpay?.webhook_secret ||
-    'C4UeCUB2rlwuLftJ3cbvZtwt';
+  const { webhookSecret } = getRazorpayCredentials();
   const signature = req.headers['x-razorpay-signature'] as string;
 
-  // Verify webhook signature using HMAC SHA256 with webhookSecret
-  const expectedSignature = crypto
-    .createHmac('sha256', webhookSecret)
-    .update(JSON.stringify(req.body))
-    .digest('hex');
+  // Only enforce signature verification when a webhook secret is configured
+  if (webhookSecret && signature) {
+    const expectedSignature = crypto
+      .createHmac('sha256', webhookSecret)
+      .update(JSON.stringify(req.body))
+      .digest('hex');
 
-  if (signature && signature !== expectedSignature) {
-    console.warn('Invalid Razorpay webhook signature');
-    res.status(400).send('Invalid signature');
-    return;
+    if (signature !== expectedSignature) {
+      console.warn('Invalid Razorpay webhook signature');
+      res.status(400).send('Invalid signature');
+      return;
+    }
+  } else if (!webhookSecret) {
+    console.warn('RAZORPAY_WEBHOOK_SECRET not configured — skipping signature verification (demo mode)');
   }
 
   const event = req.body.event;
@@ -309,4 +326,3 @@ export const razorpayWebhook = functions.https.onRequest(async (req, res) => {
 
   res.status(200).json({ status: 'ok', received: true });
 });
-
