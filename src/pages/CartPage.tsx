@@ -25,6 +25,7 @@ import { useWishlistStore } from '@/stores/wishlistStore';
 import { useLanguageStore } from '@/stores/languageStore';
 import { CATEGORY_LABELS, getTranslations, formatShortfallPrompt } from '@/i18n/translations';
 import { CakeMessagePreviewInput } from '@/components/cart/CakeMessageEditor';
+import { HoldToConfirmButton, MagneticWrapper } from '@/components/common/MicroInteractions';
 import { formatPrice, PRODUCTS } from '@/data/products';
 import { getActiveValidOffers } from '@/config/offers';
 import { SHOP_NAME, SHOP_ADDRESS, SHOP_CITY, MAP_LINK } from '@/config/addresses';
@@ -411,15 +412,16 @@ export default function CartPage() {
               {items.length > 0 && (
                 <div className="border-t border-[var(--color-brand-border)] mt-6 pt-4 flex flex-col sm:flex-row items-center justify-between gap-3">
                   <div className="flex items-center gap-3">
-                    <button
-                      onClick={() => {
+                    <HoldToConfirmButton
+                      label={t.cartClearAll}
+                      holdingLabel="Hold to clear..."
+                      icon={<Trash2 size={13} />}
+                      onConfirm={() => {
                         clearCart();
+                        triggerHaptic('heavy');
                         toast.success('Shopping cart cleared');
                       }}
-                      className="text-xs text-[var(--color-brand-muted)] hover:text-red-500 transition-colors flex items-center gap-1 cursor-pointer"
-                    >
-                      <Trash2 size={13} /> {t.cartClearAll}
-                    </button>
+                    />
                     <Link
                       to="/shop"
                       className="text-xs text-[var(--color-brand-primary)] hover:underline font-medium"
@@ -600,13 +602,15 @@ export default function CartPage() {
               </label>
 
               {/* Proceed to Buy (Guest checkout supported directly without login) */}
-              <button
-                type="button"
-                onClick={handleProceedToCheckout}
-                className="w-full py-3.5 bg-[var(--color-brand-primary-dark)] hover:bg-[var(--color-brand-chocolate)] text-white font-bold rounded-full text-center flex items-center justify-center gap-2 shadow-xs transition-all text-sm mb-3 active:scale-[0.99] cursor-pointer"
-              >
-                <span>{t.cartProceedToBuy} ({itemCount})</span>
-              </button>
+              <MagneticWrapper strength={4}>
+                <button
+                  type="button"
+                  onClick={handleProceedToCheckout}
+                  className="w-full py-3.5 bg-[var(--color-brand-primary-dark)] hover:bg-[var(--color-brand-chocolate)] text-white font-bold rounded-full text-center flex items-center justify-center gap-2 shadow-xs transition-all text-sm mb-3 active:scale-[0.99] cursor-pointer"
+                >
+                  <span>{t.cartProceedToBuy} ({itemCount})</span>
+                </button>
+              </MagneticWrapper>
 
               {/* WhatsApp Quick Order Button */}
               <button

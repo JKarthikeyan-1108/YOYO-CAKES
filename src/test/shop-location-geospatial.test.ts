@@ -229,14 +229,17 @@ describe('Shop Location Geospatial Config, Haversine Distance & Permission UX', 
       expect(getCurrentPosition).toHaveBeenCalledTimes(1);
 
       await waitFor(() => {
+        expect(screen.getByText(new RegExp(`${expectedKm} km`))).toBeInTheDocument();
         expect(
           screen.getByText(/straight-line distance from YOYO CAKES Shop/i)
         ).toBeInTheDocument();
-        expect(screen.getByTestId('customer-map-marker')).toHaveTextContent(
-          `${expectedKm} km`
-        );
       });
 
+      const iframe = screen.getByTestId('shop-map-marker');
+      expect(iframe.tagName.toLowerCase()).toBe('iframe');
+      expect(iframe.getAttribute('src')).toBe(
+        `https://www.google.com/maps?q=${SHOP_LOCATION.lat},${SHOP_LOCATION.lng}&z=16&output=embed`
+      );
       expect(screen.getByTestId('shop-location-map')).toBeInTheDocument();
       expect(screen.getByRole('link', { name: /get directions/i })).toHaveAttribute(
         'href',

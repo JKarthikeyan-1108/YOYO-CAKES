@@ -7,7 +7,6 @@ import {
   EyeOff, 
   AlertCircle, 
   ShieldCheck, 
-  RefreshCw, 
   Sparkles, 
   Truck, 
   Star, 
@@ -18,6 +17,7 @@ import {
 import toast from 'react-hot-toast';
 import { useAuthStore } from '@/stores/authStore';
 import BrandLogo from '@/components/common/BrandLogo';
+import { ProgressMorphButton } from '@/components/common/MicroInteractions';
 import { triggerHaptic } from '@/services/mobileService';
 
 type LoginTab = 'email' | 'admin';
@@ -199,12 +199,41 @@ export default function LoginPage() {
           </div>
 
           {/* RIGHT AUTHENTICATION PANEL */}
-          <div className="lg:col-span-7 p-6 sm:p-10 flex flex-col justify-between">
+          <div className="lg:col-span-7 flex flex-col justify-between bg-[var(--color-brand-surface)]">
+            {/* Duet-inspired curved dark cocoa banner on mobile & tablet */}
+            <div className="lg:hidden relative bg-gradient-to-br from-[#2E180E] via-[#4A2717] to-[#1C0D07] text-white px-6 pt-7 pb-10 overflow-hidden">
+              <div className="relative z-10 flex items-center justify-between gap-3">
+                <div>
+                  <span className="text-[10px] uppercase tracking-widest text-[#FFD814] font-bold">
+                    {activeTab === 'admin' ? 'Bakery Staff Access' : 'Customer Portal'}
+                  </span>
+                  <h2 className="font-heading text-xl font-black text-white mt-0.5">
+                    {activeTab === 'admin' ? 'Administrator Login' : 'Welcome Back'}
+                  </h2>
+                  <p className="text-[11px] text-white/75 mt-0.5">
+                    Pick up right where you left off with YOYO CAKES.
+                  </p>
+                </div>
+                <Link to="/" className="flex-shrink-0">
+                  <BrandLogo variant="white" size="sm" showTagline={false} />
+                </Link>
+              </div>
+              <svg
+                aria-hidden="true"
+                viewBox="0 0 1440 90"
+                preserveAspectRatio="none"
+                className="absolute bottom-0 left-0 w-full h-7 text-[var(--color-brand-surface)] fill-current"
+              >
+                <path d="M0,32 C360,96 1080,0 1440,56 L1440,90 L0,90 Z" />
+              </svg>
+            </div>
+
+            <div className="p-6 sm:p-10 -mt-3 lg:mt-0 rounded-t-[28px] lg:rounded-none bg-[var(--color-brand-surface)] flex-1 flex flex-col justify-between relative z-10">
             <div>
               {/* Header */}
               <div className="flex items-center justify-between mb-6">
                 <div>
-                  <div className="flex items-center gap-2 mb-1">
+                  <div className="hidden lg:flex items-center gap-2 mb-1">
                     {activeTab === 'admin' ? (
                       <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-amber-100 text-amber-900 border border-amber-300">
                         <ShieldCheck size={12} className="text-amber-700" /> Bakery Staff Access
@@ -224,20 +253,24 @@ export default function LoginPage() {
                       : 'Sign in to access your account, saved orders & express checkout.'}
                   </p>
                 </div>
-
-                <Link to="/" className="lg:hidden flex-shrink-0">
-                  <BrandLogo variant="icon" size="sm" />
-                </Link>
               </div>
 
-              {/* Segmented Tab Switcher */}
-              <div className="grid grid-cols-2 p-1.5 bg-[var(--color-brand-cream-dark)] rounded-2xl mb-6 border border-[var(--color-brand-border)] shadow-xs">
+              {/* Segmented Tab Switcher (#04 Tab Pill Glide) */}
+              <div className="relative grid grid-cols-2 p-1.5 bg-[var(--color-brand-cream-dark)] rounded-2xl mb-6 border border-[var(--color-brand-border)] shadow-xs">
+                <span
+                  aria-hidden="true"
+                  className="absolute top-1.5 bottom-1.5 left-1.5 w-[calc(50%-0.375rem)] rounded-xl shadow-sm tab-pill-glide"
+                  style={{
+                    transform: activeTab === 'admin' ? 'translateX(100%)' : 'translateX(0%)',
+                    backgroundColor: activeTab === 'admin' ? 'var(--color-brand-primary)' : 'var(--color-brand-surface)',
+                  }}
+                />
                 <button
                   type="button"
                   onClick={() => setActiveTab('email')}
-                  className={`py-2.5 text-xs font-bold rounded-xl transition-all flex items-center justify-center gap-1.5 cursor-pointer ${
+                  className={`relative z-10 py-2.5 text-xs font-bold rounded-xl transition-colors flex items-center justify-center gap-1.5 cursor-pointer ${
                     activeTab === 'email'
-                      ? 'bg-[var(--color-brand-surface)] text-[var(--color-brand-chocolate)] shadow-sm'
+                      ? 'text-[var(--color-brand-chocolate)]'
                       : 'text-[var(--color-brand-muted)] hover:text-[var(--color-brand-chocolate)]'
                   }`}
                 >
@@ -247,9 +280,9 @@ export default function LoginPage() {
                 <button
                   type="button"
                   onClick={() => setActiveTab('admin')}
-                  className={`py-2.5 text-xs font-black rounded-xl transition-all flex items-center justify-center gap-1.5 cursor-pointer ${
+                  className={`relative z-10 py-2.5 text-xs font-black rounded-xl transition-colors flex items-center justify-center gap-1.5 cursor-pointer ${
                     activeTab === 'admin'
-                      ? 'bg-[var(--color-brand-primary)] text-[#1E1008] shadow-sm'
+                      ? 'text-[#1E1008]'
                       : 'text-[var(--color-brand-muted)] hover:text-[var(--color-brand-chocolate)]'
                   }`}
                 >
@@ -343,9 +376,9 @@ export default function LoginPage() {
                     </div>
                   </div>
 
-                  {/* Remember Me Action */}
+                  {/* Remember Me Action (#01 Toggle Squash) */}
                   <div className="flex items-center justify-between text-xs pt-0.5">
-                    <label className="flex items-center gap-2 text-[var(--color-brand-muted)] cursor-pointer select-none">
+                    <label className="flex items-center gap-2.5 text-[var(--color-brand-muted)] cursor-pointer select-none">
                       <input
                         type="checkbox"
                         checked={rememberMe}
@@ -353,19 +386,20 @@ export default function LoginPage() {
                           triggerHaptic('light');
                           setRememberMe(e.target.checked);
                         }}
-                        className="rounded border-[var(--color-brand-border)] text-amber-600 focus:ring-amber-500"
+                        className="toggle toggle-xs toggle-warning toggle-squash"
                       />
                       <span>Remember this browser</span>
                     </label>
                   </div>
 
-                  <button
+                  <ProgressMorphButton
                     type="submit"
-                    disabled={loading}
+                    loading={loading}
+                    loadingLabel="Signing in..."
                     className="w-full py-3.5 rounded-xl bg-gradient-to-r from-[#FFD814] to-[#F7CA00] hover:from-[#F7CA00] hover:to-[#E5B500] text-[#0F1111] font-bold text-sm shadow-md transition-all flex items-center justify-center gap-2 border border-[#FCD200] disabled:opacity-60 cursor-pointer"
                   >
-                    {loading ? <RefreshCw size={16} className="animate-spin" /> : 'Sign In'}
-                  </button>
+                    Sign In
+                  </ProgressMorphButton>
                 </form>
               )}
 
@@ -447,20 +481,17 @@ export default function LoginPage() {
                     </div>
                   </div>
 
-                  <button
+                  <ProgressMorphButton
                     type="submit"
-                    disabled={loading}
+                    loading={loading}
+                    loadingLabel="Verifying staff access..."
                     className="w-full py-3.5 rounded-xl bg-gradient-to-r from-[#D4A373] to-[#E5B88F] hover:from-[#C79361] hover:to-[#D9A779] active:scale-[0.99] text-[#1E1008] font-bold text-sm shadow-md transition-all flex items-center justify-center gap-2 border border-[#C59262] disabled:opacity-60 cursor-pointer min-h-[48px]"
                   >
-                    {loading ? (
-                      <RefreshCw size={16} className="animate-spin text-[#1E1008]" />
-                    ) : (
-                      <>
-                        <ShieldCheck size={16} className="text-[#1E1008]" />
-                        <span>Sign In to Admin Dashboard</span>
-                      </>
-                    )}
-                  </button>
+                    <>
+                      <ShieldCheck size={16} className="text-[#1E1008]" />
+                      <span>Sign In to Admin Dashboard</span>
+                    </>
+                  </ProgressMorphButton>
                 </form>
               )}
 
@@ -536,6 +567,7 @@ export default function LoginPage() {
                 </Link>
                 .
               </p>
+            </div>
             </div>
           </div>
         </div>

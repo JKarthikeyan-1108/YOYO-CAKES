@@ -4,7 +4,6 @@ import {
   CreditCard, 
   ArrowLeft, 
   ShieldCheck, 
-  CheckCircle, 
   Banknote, 
   Sparkles,
   Store,
@@ -18,7 +17,6 @@ import {
   ExternalLink,
   MessageCircle,
   Phone,
-  Loader2,
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import type { ConfirmationResult } from 'firebase/auth';
@@ -28,6 +26,12 @@ import { useLanguageStore } from '@/stores/languageStore';
 import { isFirebaseConfigured } from '@/firebase';
 import { getTranslations, formatPayAndConfirmLabel, formatShortfallPrompt } from '@/i18n/translations';
 import { CakeMessagePreviewInput } from '@/components/cart/CakeMessageEditor';
+import {
+  SegmentedOtpInput,
+  PetalSpinner,
+  VerifiedScallopedBadge,
+  ProgressMorphButton,
+} from '@/components/common/MicroInteractions';
 import { MAP_LINK, SHOP_NAME, SHOP_ADDRESS } from '@/config/addresses';
 import { formatPrice } from '@/data/products';
 import { getActiveValidOffers } from '@/config/offers';
@@ -110,6 +114,7 @@ export default function CheckoutPage() {
   const [otpSending, setOtpSending] = useState(false);
   const [otpConfirming, setOtpConfirming] = useState(false);
   const [otpError, setOtpError] = useState('');
+  const [otpResendSeconds, setOtpResendSeconds] = useState(0);
   const [verifiedPhoneE164, setVerifiedPhoneE164] = useState<string>(() => user?.phoneNumber || '');
   const [demoPhoneConfirmed, setDemoPhoneConfirmed] = useState(false);
   const [paymentUnavailableMessage, setPaymentUnavailableMessage] = useState('');
@@ -136,6 +141,14 @@ export default function CheckoutPage() {
     return () => clearCheckoutRecaptcha();
   }, []);
 
+  useEffect(() => {
+    if (otpResendSeconds <= 0 || !otpConfirmation || isPhoneVerified) return;
+    const timer = window.setInterval(() => {
+      setOtpResendSeconds((prev) => (prev > 1 ? prev - 1 : 0));
+    }, 1000);
+    return () => window.clearInterval(timer);
+  }, [otpResendSeconds, otpConfirmation, isPhoneVerified]);
+
   // Single shop pickup location (hub selection removed)
   const activeHubObj = SHOP_PICKUP_INFO;
 
@@ -156,6 +169,7 @@ export default function CheckoutPage() {
       );
       setOtpConfirmation(confirmationResult);
       setOtpCode('');
+      setOtpResendSeconds(30);
       triggerHaptic('success');
       toast.success(`Firebase OTP sent to ${e164Phone}`);
     } catch (err: any) {
@@ -178,6 +192,7 @@ export default function CheckoutPage() {
       setVerifiedPhoneE164(confirmedPhone);
       setOtpConfirmation(null);
       setOtpCode('');
+      setOtpResendSeconds(0);
       triggerHaptic('success');
       toast.success(t.checkoutPhoneVerifiedBadge);
     } catch (err: any) {
@@ -432,8 +447,8 @@ export default function CheckoutPage() {
     return (
       <div className="min-h-screen bg-[var(--color-brand-cream)] py-12 px-4 sm:px-6 flex items-center justify-center">
         <div className="max-w-xl w-full bg-[var(--color-brand-surface)] rounded-3xl shadow-2xl border border-[var(--color-brand-border)] p-6 sm:p-10 text-center animate-fade-in">
-          <div className="w-16 h-16 rounded-full bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 flex items-center justify-center mx-auto mb-4">
-            <CheckCircle size={36} />
+          <div className="flex justify-center mb-4">
+            <VerifiedScallopedBadge size={58} />
           </div>
 
           <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 text-xs font-bold mb-2">
@@ -731,6 +746,7 @@ export default function CheckoutPage() {
                           setForm({ ...form, phone: e.target.value });
                           setOtpError('');
                           setOtpConfirmation(null);
+                          setOtpResendSeconds(0);
                           setDemoPhoneConfirmed(false);
                         }}
                         placeholder="10-digit mobile number"
@@ -764,8 +780,12 @@ export default function CheckoutPage() {
                     }`}
                   >
                     <div className="flex flex-wrap items-center justify-between gap-2">
-                      <div className="flex items-center gap-2 text-xs font-bold text-[var(--color-brand-chocolate)]">
-                        <Phone size={14} className={isPhoneVerified ? 'text-emerald-600' : 'text-[var(--color-brand-primary-dark)]'} />
+                      <div className="flex items-center gap-2.5 text-xs font-bold text-[var(--color-brand-chocolate)]">
+                        {isPhoneVerified ? (
+                          <VerifiedScallopedBadge size={26} />
+                        ) : (
+                          <Phone size={14} className="text-[var(--color-brand-primary-dark)]" />
+                        )}
                         <span>
                           {isPhoneVerified
                             ? `${t.checkoutPhoneVerifiedBadge} (${verifiedPhoneE164 || user?.phoneNumber})`
@@ -781,33 +801,35 @@ export default function CheckoutPage() {
                           data-testid="send-otp-button"
                           className="px-3.5 py-2 rounded-xl bg-[var(--color-brand-primary-dark)] hover:bg-[var(--color-brand-chocolate)] text-white text-xs font-bold inline-flex items-center gap-1.5 transition-colors disabled:opacity-50 cursor-pointer"
                         >
-                          {otpSending && <Loader2 size={13} className="animate-spin" />}
+                          {otpSending && <PetalSpinner size={14} />}
                           <span>{otpConfirmation ? t.checkoutResendOtp : t.checkoutSendOtp}</span>
                         </button>
                       )}
                     </div>
 
                     {!isPhoneVerified && otpConfirmation && (
-                      <div className="flex flex-wrap items-center gap-2 pt-1">
-                        <input
-                          type="text"
-                          inputMode="numeric"
-                          maxLength={6}
+                      <div className="flex flex-col sm:flex-row sm:items-start gap-2.5 pt-1">
+                        <SegmentedOtpInput
                           value={otpCode}
-                          onChange={(e) => setOtpCode(e.target.value.replace(/\D/g, '').slice(0, 6))}
+                          onChange={(next) => {
+                            setOtpCode(next);
+                            if (otpError) setOtpError('');
+                          }}
                           placeholder={t.checkoutOtpPlaceholder}
-                          data-testid="checkout-otp-input"
-                          className="flex-1 min-w-[160px] px-3.5 py-2 rounded-xl border border-[var(--color-brand-border)] bg-[var(--color-brand-surface)] text-xs font-mono tracking-widest text-[var(--color-brand-chocolate)] outline-none focus:ring-2 focus:ring-[var(--color-brand-primary)]/40"
+                          hasError={Boolean(otpError)}
+                          disabled={otpConfirming}
+                          resendSeconds={otpResendSeconds}
+                          testId="checkout-otp-input"
                         />
                         <button
                           type="button"
                           onClick={handleVerifyOtp}
                           disabled={otpConfirming || otpCode.length !== 6}
                           data-testid="verify-otp-button"
-                          className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold inline-flex items-center gap-1.5 transition-colors disabled:opacity-50 cursor-pointer"
+                          className="h-11 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold inline-flex items-center justify-center gap-1.5 transition-all disabled:opacity-50 cursor-pointer flex-shrink-0"
                         >
-                          {otpConfirming && <Loader2 size={13} className="animate-spin" />}
-                          <span>{t.checkoutVerifyOtp}</span>
+                          {otpConfirming && <PetalSpinner size={14} />}
+                          <span>{otpConfirming ? 'Checking your code...' : t.checkoutVerifyOtp}</span>
                         </button>
                       </div>
                     )}
@@ -1161,20 +1183,17 @@ export default function CheckoutPage() {
                   <span>{t.checkoutTermsText}</span>
                 </label>
 
-                {/* Submit Action Button */}
-                <button
+                {/* Submit Action Button (#06 Button to Progress) */}
+                <ProgressMorphButton
                   type="submit"
-                  disabled={processing}
+                  loading={processing}
+                  loadingLabel={t.checkoutProcessingBtn}
                   className="w-full mt-5 py-3.5 rounded-2xl bg-gradient-to-r from-[#FFD814] to-[#F7CA00] hover:from-[#F7CA00] hover:to-[#E5B500] text-[#0F1111] font-black text-sm shadow-md transition-all flex items-center justify-center gap-2 cursor-pointer disabled:opacity-60 border border-[#FCD200]"
                 >
-                  {processing ? (
-                    t.checkoutProcessingBtn
-                  ) : paymentChoice === 'razorpay' ? (
-                    formatPayAndConfirmLabel(language, formatPrice(total))
-                  ) : (
-                    t.checkoutConfirmPickupBtn
-                  )}
-                </button>
+                  {paymentChoice === 'razorpay'
+                    ? formatPayAndConfirmLabel(language, formatPrice(total))
+                    : t.checkoutConfirmPickupBtn}
+                </ProgressMorphButton>
 
                 <div className="mt-4 pt-3 border-t border-[var(--color-brand-border)]/60 text-center text-[10px] text-[var(--color-brand-muted)] flex items-center justify-center gap-1.5">
                   <ShieldCheck size={14} className="text-emerald-600" />

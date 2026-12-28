@@ -1,6 +1,5 @@
 import { useState } from 'react';
 import {
-  MapPin,
   Store,
   Crosshair,
   ExternalLink,
@@ -69,18 +68,6 @@ export default function ShopLocationCard({ compact = false, className = '' }: Sh
     );
   };
 
-  // Normalized marker placement when showing customer position relative to SHOP_LOCATION
-  const customerPlotPos = customerCoords
-    ? (() => {
-        const dLat = customerCoords.lat - SHOP_LOCATION.lat;
-        const dLng = customerCoords.lng - SHOP_LOCATION.lng;
-        const maxSpan = Math.max(Math.abs(dLat), Math.abs(dLng), 0.01);
-        const xPct = Math.min(82, Math.max(18, 50 + (dLng / maxSpan) * 28));
-        const yPct = Math.min(80, Math.max(20, 50 - (dLat / maxSpan) * 26));
-        return { xPct, yPct };
-      })()
-    : null;
-
   return (
     <div
       className={`rounded-2xl bg-[var(--color-brand-surface)] border border-[var(--color-brand-border)] overflow-hidden shadow-xs ${className}`}
@@ -106,76 +93,22 @@ export default function ShopLocationCard({ compact = false, className = '' }: Sh
         </span>
       </div>
 
-      {/* Interactive Shop Map Viewport (always visible regardless of permission status) */}
+      {/* Google Map of the shop (keyless embed) */}
       <div
-        role="region"
-        aria-label="YOYO CAKES shop location map"
         data-testid="shop-location-map"
-        className={`relative w-full overflow-hidden bg-[var(--color-brand-cream)] border-b border-[var(--color-brand-border)] ${
-          compact ? 'h-48' : 'h-60 sm:h-64'
-        }`}
+        className={`w-full border-b border-[var(--color-brand-border)] ${compact ? 'h-48' : 'h-60 sm:h-72'}`}
       >
-        {/* Coordinate grid background */}
-        <div
-          className="absolute inset-0 opacity-30 pointer-events-none"
-          style={{
-            backgroundImage:
-              'radial-gradient(var(--color-brand-chocolate) 1px, transparent 1px), linear-gradient(to right, rgba(120,65,30,0.08) 1px, transparent 1px), linear-gradient(to bottom, rgba(120,65,30,0.08) 1px, transparent 1px)',
-            backgroundSize: '28px 28px',
-          }}
-        />
-
-        {/* Straight-line SVG overlay when customer distance is available */}
-        {customerPlotPos && (
-          <svg
-            className="absolute inset-0 w-full h-full pointer-events-none"
-            viewBox="0 0 100 100"
-            preserveAspectRatio="none"
-            aria-hidden="true"
-          >
-            <line
-              x1="50"
-              y1="50"
-              x2={customerPlotPos.xPct}
-              y2={customerPlotPos.yPct}
-              stroke="currentColor"
-              strokeWidth="0.9"
-              strokeDasharray="2.5 2"
-              className="text-[var(--color-brand-primary-dark)]"
-            />
-          </svg>
-        )}
-
-        {/* Shop Marker at SHOP_LOCATION */}
-        <div
+        <iframe
           data-testid="shop-map-marker"
           data-lat={SHOP_LOCATION.lat}
           data-lng={SHOP_LOCATION.lng}
-          className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 z-10 flex flex-col items-center"
-        >
-          <div className="px-3 py-1.5 rounded-full bg-[var(--color-brand-primary-dark)] text-white text-xs font-extrabold shadow-lg border border-white/40 flex items-center gap-1.5 whitespace-nowrap">
-            <MapPin size={13} className="text-amber-300" aria-hidden="true" />
-            <span>YOYO CAKES Shop</span>
-          </div>
-          <div className="w-3 h-3 bg-[var(--color-brand-primary-dark)] rotate-45 -mt-1.5" />
-          <span className="mt-1 px-2 py-0.5 rounded-full bg-[var(--color-brand-surface)]/95 border border-[var(--color-brand-border)] text-[10px] font-mono font-semibold text-[var(--color-brand-chocolate)] shadow-xs whitespace-nowrap">
-            {SHOP_LOCATION.lat.toFixed(4)}° N, {SHOP_LOCATION.lng.toFixed(4)}° E
-          </span>
-        </div>
-
-        {/* Customer Location Marker (shown only after permission grant) */}
-        {customerPlotPos && customerCoords && (
-          <div
-            data-testid="customer-map-marker"
-            style={{ left: `${customerPlotPos.xPct}%`, top: `${customerPlotPos.yPct}%` }}
-            className="absolute -translate-x-1/2 -translate-y-1/2 z-10 flex flex-col items-center"
-          >
-            <div className="px-2.5 py-1 rounded-full bg-emerald-700 text-white text-[11px] font-bold shadow-md border border-white/40 whitespace-nowrap">
-              You ({distanceKm} km)
-            </div>
-            <div className="w-2.5 h-2.5 rounded-full bg-emerald-600 ring-4 ring-emerald-500/30 mt-1" />
-          </div>
-        )}
+          title={`${SHOP_NAME} on Google Maps`}
+          src={`https://www.google.com/maps?q=${SHOP_LOCATION.lat},${SHOP_LOCATION.lng}&z=16&output=embed`}
+          className="w-full h-full border-0"
+          loading="lazy"
+          referrerPolicy="no-referrer-when-downgrade"
+          allowFullScreen
+        />
       </div>
 
       {/* Controls, Distance Readout & Refusal Fallback */}

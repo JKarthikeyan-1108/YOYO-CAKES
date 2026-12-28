@@ -168,7 +168,7 @@ describe('Mobile UI Navigation & Scroll Hide', () => {
   });
 
   describe('Navbar & ShopPage', () => {
-    it('keeps the desktop sub-navigation bar intact and hides header on mobile scroll down', () => {
+    it('has no desktop sub-navigation bar and hides header on mobile scroll down', () => {
       render(
         React.createElement(
           MemoryRouter,
@@ -179,11 +179,7 @@ describe('Mobile UI Navigation & Scroll Hide', () => {
 
       const header = document.querySelector('header');
       expect(header).not.toBeNull();
-      const headerScope = within(header!);
-      const t = getTranslations('en');
-      expect(headerScope.getByRole('link', { name: new RegExp(t.navAllProducts) })).toBeInTheDocument();
-      expect(headerScope.getByRole('link', { name: 'Our Story' })).toBeInTheDocument();
-      expect(headerScope.getByRole('link', { name: 'Bulk & Corporate' })).toBeInTheDocument();
+      expect(within(header!).queryByRole('link', { name: 'Bulk & Corporate' })).not.toBeInTheDocument();
 
       expect(header?.className).not.toContain('max-lg:-translate-y-full');
 

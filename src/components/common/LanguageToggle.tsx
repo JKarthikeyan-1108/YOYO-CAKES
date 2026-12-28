@@ -31,30 +31,37 @@ export default function LanguageToggle({ compact = false, className = '' }: Lang
           aria-hidden="true"
         />
       )}
-      <button
-        type="button"
-        onClick={() => handleSelect('en')}
-        aria-pressed={language === 'en'}
-        className={`px-2 py-1 rounded-md text-[11px] font-bold transition-colors cursor-pointer ${
-          language === 'en'
-            ? 'bg-[var(--color-brand-primary-dark)] text-white shadow-2xs'
-            : 'text-[var(--color-brand-chocolate)] hover:bg-[var(--color-brand-cream-dark)]'
-        }`}
-      >
-        {t.langEnglish}
-      </button>
-      <button
-        type="button"
-        onClick={() => handleSelect('ta')}
-        aria-pressed={language === 'ta'}
-        className={`px-2 py-1 rounded-md text-[11px] font-bold transition-colors cursor-pointer ${
-          language === 'ta'
-            ? 'bg-[var(--color-brand-primary-dark)] text-white shadow-2xs'
-            : 'text-[var(--color-brand-chocolate)] hover:bg-[var(--color-brand-cream-dark)]'
-        }`}
-      >
-        {t.langTamil}
-      </button>
+      <div className="relative grid grid-cols-2 items-center">
+        <span
+          aria-hidden="true"
+          className="absolute inset-y-0 left-0 w-1/2 rounded-md bg-[var(--color-brand-primary-dark)] shadow-2xs tab-pill-glide"
+          style={{ transform: language === 'ta' ? 'translateX(100%)' : 'translateX(0%)' }}
+        />
+        <button
+          type="button"
+          onClick={() => handleSelect('en')}
+          aria-pressed={language === 'en'}
+          className={`relative z-10 px-2 py-1 rounded-md text-[11px] font-bold transition-colors cursor-pointer ${
+            language === 'en'
+              ? 'text-white'
+              : 'text-[var(--color-brand-chocolate)] hover:opacity-80'
+          }`}
+        >
+          {t.langEnglish}
+        </button>
+        <button
+          type="button"
+          onClick={() => handleSelect('ta')}
+          aria-pressed={language === 'ta'}
+          className={`relative z-10 px-2 py-1 rounded-md text-[11px] font-bold transition-colors cursor-pointer ${
+            language === 'ta'
+              ? 'text-white'
+              : 'text-[var(--color-brand-chocolate)] hover:opacity-80'
+          }`}
+        >
+          {t.langTamil}
+        </button>
+      </div>
     </div>
   );
 }

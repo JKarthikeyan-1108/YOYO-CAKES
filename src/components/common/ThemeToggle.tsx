@@ -226,12 +226,12 @@ export default function ThemeToggle({
         />
       </button>
 
-      {/* Accessible Dropdown Menu */}
+      {/* Accessible Dropdown Menu (Origin-Aware reveal) */}
       {dropdownOpen && (
         <div
           role="menu"
           aria-label="Theme appearance options"
-          className="absolute right-0 top-full mt-2 w-64 rounded-2xl bg-white dark:bg-[#241914] border border-gray-200 dark:border-[#594337] shadow-xl p-2 z-50 animate-fadeIn"
+          className="absolute right-0 top-full mt-2 w-64 rounded-2xl bg-white dark:bg-[#241914] border border-gray-200 dark:border-[#594337] shadow-xl p-2 z-50 origin-aware-menu"
         >
           <div className="px-2.5 py-1.5 mb-1 border-b border-gray-100 dark:border-[#38261C]">
             <span className="text-[10px] font-mono tracking-wider uppercase font-bold text-gray-400 dark:text-amber-200/60">

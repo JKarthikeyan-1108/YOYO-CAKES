@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom';
-import { Heart, Plus, Minus, Eye, X, Check } from 'lucide-react';
+import { Plus, Minus, Eye, X, Check } from 'lucide-react';
 import { useState, useEffect } from 'react';
 import toast from 'react-hot-toast';
 import type { Product } from '@/data/products';
@@ -9,6 +9,7 @@ import { useWishlistStore } from '@/stores/wishlistStore';
 import { useLanguageStore } from '@/stores/languageStore';
 import { CATEGORY_LABELS, getTranslations } from '@/i18n/translations';
 import { CakeMessagePreviewInput, CAKE_MESSAGE_MAX_LENGTH } from '@/components/cart/CakeMessageEditor';
+import { LiquidHeart, MagneticWrapper } from '@/components/common/MicroInteractions';
 import { triggerHaptic } from '@/services/mobileService';
 
 interface ProductCardProps {
@@ -19,6 +20,7 @@ interface ProductCardProps {
 export default function ProductCard({ product, showQuickView = true }: ProductCardProps) {
   const categoryImage = `/images/categories/${product.categorySlug}.jpg`;
   const [imgSrc, setImgSrc] = useState(product.image || categoryImage);
+  const [imgLoaded, setImgLoaded] = useState(false);
   const [hasFailedOnce, setHasFailedOnce] = useState(false);
   const [quickViewOpen, setQuickViewOpen] = useState(false);
   const [customMessage, setCustomMessage] = useState('');
@@ -102,13 +104,19 @@ export default function ProductCard({ product, showQuickView = true }: ProductCa
         className="group flex flex-col justify-between rounded-2xl bg-[var(--color-brand-surface)] border border-[var(--color-brand-border)] hover:border-[var(--color-brand-primary)]/50 hover:shadow-lg transition-all overflow-hidden relative"
       >
         <div>
-          {/* Image & Badges */}
-          <div className="relative aspect-square overflow-hidden bg-[var(--color-brand-cream-dark)]">
+          {/* Image & Badges with Skeleton Handoff */}
+          <div className="relative aspect-square overflow-hidden skeleton-handoff">
             <img
               src={imgSrc}
               alt={product.name}
-              className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
-              onError={handleImageError}
+              className={`w-full h-full object-cover group-hover:scale-105 transition-all duration-500 ${
+                imgLoaded ? 'opacity-100' : 'opacity-0'
+              }`}
+              onLoad={() => setImgLoaded(true)}
+              onError={() => {
+                setImgLoaded(true);
+                handleImageError();
+              }}
               loading="lazy"
             />
 
@@ -138,7 +146,7 @@ export default function ProductCard({ product, showQuickView = true }: ProductCa
               </div>
             )}
 
-            {/* Wishlist Button */}
+            {/* Wishlist Button with Liquid Heart */}
             <div
               className="tooltip tooltip-left absolute top-2.5 right-2.5 z-10"
               data-tip={isInWishlist ? 'Remove from wishlist' : 'Add to wishlist'}
@@ -146,14 +154,14 @@ export default function ProductCard({ product, showQuickView = true }: ProductCa
               <button
                 type="button"
                 onClick={handleToggleWishlist}
-                className={`w-8 h-8 rounded-full flex items-center justify-center transition-all shadow-xs ${
+                className={`w-8 h-8 rounded-full flex items-center justify-center transition-all shadow-xs cursor-pointer ${
                   isInWishlist
-                    ? 'bg-red-500 text-white'
+                    ? 'bg-red-500 text-white scale-105'
                     : 'bg-[var(--color-brand-surface)]/90 text-[var(--color-brand-muted)] hover:bg-[var(--color-brand-surface)] hover:text-red-500'
                 }`}
                 aria-label={isInWishlist ? 'Remove from wishlist' : 'Add to wishlist'}
               >
-                <Heart size={15} fill={isInWishlist ? 'currentColor' : 'none'} />
+                <LiquidHeart filled={isInWishlist} size={15} />
               </button>
             </div>
           </div>
@@ -217,14 +225,16 @@ export default function ProductCard({ product, showQuickView = true }: ProductCa
               </button>
             </div>
           ) : (
-            <button
-              type="button"
-              onClick={handleAddToCart}
-              className="w-full py-2 px-3 rounded-xl bg-[var(--color-brand-surface)] hover:bg-[var(--color-brand-surface-elevated)] text-[var(--color-brand-primary-dark)] dark:text-[var(--color-brand-primary)] hover:text-[var(--color-brand-chocolate)] border-2 border-[var(--color-brand-primary)]/40 hover:border-[var(--color-brand-primary)] text-xs font-black shadow-xs transition-all flex items-center justify-center gap-1 active:scale-[0.98] min-h-[38px]"
-              aria-label={`Add ${product.name} to cart`}
-            >
-              <Plus size={14} /> {t.productQuickAdd}
-            </button>
+            <MagneticWrapper strength={4}>
+              <button
+                type="button"
+                onClick={handleAddToCart}
+                className="w-full py-2 px-3 rounded-xl bg-[var(--color-brand-surface)] hover:bg-[var(--color-brand-surface-elevated)] text-[var(--color-brand-primary-dark)] dark:text-[var(--color-brand-primary)] hover:text-[var(--color-brand-chocolate)] border-2 border-[var(--color-brand-primary)]/40 hover:border-[var(--color-brand-primary)] text-xs font-black shadow-xs transition-all flex items-center justify-center gap-1 active:scale-[0.98] min-h-[38px] cursor-pointer"
+                aria-label={`Add ${product.name} to cart`}
+              >
+                <Plus size={14} /> {t.productQuickAdd}
+              </button>
+            </MagneticWrapper>
           )}
         </div>
       </Link>

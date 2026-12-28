@@ -1,8 +1,9 @@
 import { useState, useEffect } from 'react';
 import { Link, useNavigate, useLocation } from 'react-router-dom';
-import { Mail, Lock, Eye, EyeOff, User, CheckCircle } from 'lucide-react';
+import { Mail, Lock, Eye, EyeOff, User } from 'lucide-react';
 import { useAuthStore } from '@/stores/authStore';
 import BrandLogo from '@/components/common/BrandLogo';
+import { ProgressMorphButton, VerifiedScallopedBadge } from '@/components/common/MicroInteractions';
 import { triggerHaptic } from '@/services/mobileService';
 import toast from 'react-hot-toast';
 
@@ -76,26 +77,38 @@ export default function RegisterPage() {
   };
 
   return (
-    <div className="min-h-screen bg-[var(--color-brand-bg)] flex items-center justify-center px-4 py-12 transition-colors">
-      <div className="w-full max-w-md">
-        {/* Logo */}
-        <div className="text-center mb-8">
-          <Link to="/" className="inline-block mb-3">
-            <BrandLogo size="lg" />
-          </Link>
-          <h1 className="font-heading text-2xl font-bold text-[var(--color-brand-chocolate)] mt-2">
-            Create an Account
-          </h1>
-          <p className="text-sm text-[var(--color-brand-muted)] mt-1">
-            Join YOYO CAKES for faster checkout & sweet rewards
-          </p>
+    <div className="min-h-screen bg-[var(--color-brand-cream)] flex items-center justify-center px-4 py-10 transition-colors">
+      <div className="w-full max-w-md rounded-3xl overflow-hidden shadow-elevated border border-[var(--color-brand-border)] bg-[var(--color-brand-surface)]">
+        {/* Duet-inspired curved dark cocoa top header */}
+        <div className="relative bg-gradient-to-br from-[#2E180E] via-[#4A2717] to-[#1C0D07] text-white px-7 pt-8 pb-12 overflow-hidden">
+          <div className="relative z-10 text-center">
+            <Link to="/" className="inline-block mb-3">
+              <BrandLogo variant="white" size="md" showTagline={false} />
+            </Link>
+            <h1 className="font-heading text-2xl font-black text-white tracking-tight">
+              Create Something Sweet
+            </h1>
+            <p className="text-xs text-white/75 mt-1">
+              Join YOYO CAKES for faster checkout &amp; festive treats
+            </p>
+          </div>
+          <svg
+            aria-hidden="true"
+            viewBox="0 0 1440 90"
+            preserveAspectRatio="none"
+            className="absolute bottom-0 left-0 w-full h-8 text-[var(--color-brand-surface)] fill-current"
+          >
+            <path d="M0,24 C420,96 1020,0 1440,60 L1440,90 L0,90 Z" />
+          </svg>
         </div>
 
         {registeredSuccess ? (
-          <div className="bg-[var(--color-brand-surface)] rounded-2xl shadow-elevated p-8 text-center border border-[var(--color-brand-border)] transition-colors">
-            <CheckCircle size={48} className="mx-auto text-[var(--color-brand-success)] mb-4" />
+          <div className="bg-[var(--color-brand-surface)] p-8 -mt-4 rounded-t-[28px] text-center relative z-10 transition-colors">
+            <div className="flex justify-center mb-4">
+              <VerifiedScallopedBadge size={54} />
+            </div>
             <h2 className="font-heading text-xl font-bold text-[var(--color-brand-chocolate)] mb-2">
-              Account Created!
+              You're verified &amp; ready!
             </h2>
             <p className="text-sm text-[var(--color-brand-muted)] mb-6">
               A verification email has been dispatched to <strong>{email}</strong>. Please verify your email before logging in.
@@ -105,7 +118,7 @@ export default function RegisterPage() {
             </Link>
           </div>
         ) : (
-          <div className="bg-[var(--color-brand-surface)] rounded-2xl shadow-elevated p-8 border border-[var(--color-brand-border)]">
+          <div className="bg-[var(--color-brand-surface)] p-7 sm:p-8 -mt-4 rounded-t-[28px] relative z-10">
             {error && (
               <div className="bg-[var(--color-brand-error)]/10 border border-[var(--color-brand-error)]/30 text-[var(--color-brand-error)] text-sm rounded-xl p-3 mb-6 flex items-center justify-between">
                 <span>{error}</span>
@@ -189,13 +202,14 @@ export default function RegisterPage() {
                 </div>
               </div>
 
-              <button
+              <ProgressMorphButton
                 type="submit"
-                disabled={loading}
-                className="w-full py-3.5 rounded-xl bg-gradient-to-r from-[#FFD814] to-[#F7CA00] hover:from-[#F7CA00] hover:to-[#E5B500] text-[#0F1111] font-bold text-sm shadow-sm transition-all flex items-center justify-center gap-2 border border-[#FCD200]"
+                loading={loading}
+                loadingLabel="Creating Account..."
+                className="w-full py-3.5 rounded-xl bg-gradient-to-r from-[#FFD814] to-[#F7CA00] hover:from-[#F7CA00] hover:to-[#E5B500] text-[#0F1111] font-bold text-sm shadow-sm transition-all flex items-center justify-center gap-2 border border-[#FCD200] cursor-pointer"
               >
-                {loading ? 'Creating Account...' : 'Create your YOYO CAKES account'}
-              </button>
+                Create your YOYO CAKES account
+              </ProgressMorphButton>
             </form>
 
             {/* Divider */}

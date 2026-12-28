@@ -1,4 +1,4 @@
-import { useState, useMemo } from 'react';
+import { useState, useMemo, useRef, useEffect } from 'react';
 import { useSearchParams, Link } from 'react-router-dom';
 import { 
   Search, 
@@ -33,8 +33,31 @@ export default function ShopPage() {
   const [selectedCategory, setSelectedCategory] = useState(initialCategory);
   const [sortBy, setSortBy] = useState<SortOption>(initialSort);
   const [priceRange, setPriceRange] = useState<PriceRangeOption>('all');
+  const [maxPriceCap, setMaxPriceCap] = useState<number>(300);
+  const [sliderTiltDeg, setSliderTiltDeg] = useState<number>(0);
+  const sliderMotionRef = useRef<{ val: number; time: number }>({ val: 300, time: 0 });
+  const tiltTimerRef = useRef<number | null>(null);
   const [onlyBestsellers, setOnlyBestsellers] = useState(false);
   const [showFilters, setShowFilters] = useState(false);
+
+  useEffect(() => {
+    return () => {
+      if (tiltTimerRef.current !== null) window.clearTimeout(tiltTimerRef.current);
+    };
+  }, []);
+
+  const handlePriceCapChange = (nextVal: number) => {
+    const now = performance.now();
+    const dt = Math.max(12, now - (sliderMotionRef.current.time || now - 16));
+    const dv = nextVal - sliderMotionRef.current.val;
+    const tilt = Math.max(-14, Math.min(14, -(dv / dt) * 18));
+    sliderMotionRef.current = { val: nextVal, time: now };
+    setMaxPriceCap(nextVal);
+    setSliderTiltDeg(Number.isFinite(tilt) ? tilt : 0);
+
+    if (tiltTimerRef.current !== null) window.clearTimeout(tiltTimerRef.current);
+    tiltTimerRef.current = window.setTimeout(() => setSliderTiltDeg(0), 160);
+  };
 
   const filteredProducts = useMemo(() => {
     let result = [...products];
@@ -66,6 +89,10 @@ export default function ShopPage() {
       result = result.filter((p) => p.price > 200);
     }
 
+    if (maxPriceCap < 300) {
+      result = result.filter((p) => p.price <= maxPriceCap);
+    }
+
     // Filter by bestsellers
     if (onlyBestsellers) {
       result = result.filter((p) => p.bestseller);
@@ -94,7 +121,7 @@ export default function ShopPage() {
     }
 
     return result;
-  }, [products, search, selectedCategory, priceRange, onlyBestsellers, sortBy]);
+  }, [products, search, selectedCategory, priceRange, maxPriceCap, onlyBestsellers, sortBy]);
 
   const handleCategoryChange = (slug: string) => {
     setSelectedCategory(slug);
@@ -111,12 +138,14 @@ export default function ShopPage() {
     setSelectedCategory('');
     setSortBy('relevance');
     setPriceRange('all');
+    setMaxPriceCap(300);
+    setSliderTiltDeg(0);
     setOnlyBestsellers(false);
     setSearchParams({});
   };
 
   const hasActiveFilters = Boolean(
-    search || selectedCategory || priceRange !== 'all' || onlyBestsellers
+    search || selectedCategory || priceRange !== 'all' || maxPriceCap < 300 || onlyBestsellers
   );
 
   const activeCategory = CATEGORIES.find((c) => c.slug === selectedCategory);
@@ -192,23 +221,62 @@ export default function ShopPage() {
             </label>
           ))}
         </div>
+
+        {/* Velocity-Tilt Price Cap Slider (#09 Velocity Tilt) */}
+        <div className="mt-4 pt-3 border-t border-[var(--color-brand-border)]/70">
+          <div className="flex items-center justify-between text-[11px] font-bold text-[var(--color-brand-chocolate)] mb-3">
+            <span>Max Price Cap</span>
+            <span className="font-mono text-[var(--color-brand-primary-dark)] dark:text-[var(--color-brand-primary)]">
+              Up to ₹{maxPriceCap}
+            </span>
+          </div>
+          <div className="relative pt-5">
+            <div
+              aria-hidden="true"
+              className="absolute top-0 -translate-x-1/2 px-2 py-0.5 rounded-full bg-[var(--color-brand-primary-dark)] text-white font-mono text-[10px] font-extrabold shadow-xs pointer-events-none"
+              style={{
+                left: `${((maxPriceCap - 50) / 250) * 100}%`,
+                transform: `translateX(-50%) rotate(${sliderTiltDeg.toFixed(1)}deg)`,
+                transition: 'transform 0.14s cubic-bezier(0.22, 1, 0.36, 1)',
+              }}
+            >
+              ₹{maxPriceCap}
+            </div>
+            <input
+              type="range"
+              min={50}
+              max={300}
+              step={10}
+              value={maxPriceCap}
+              onChange={(e) => handlePriceCapChange(Number(e.target.value))}
+              onPointerUp={() => setSliderTiltDeg(0)}
+              onBlur={() => setSliderTiltDeg(0)}
+              aria-label="Maximum price cap slider"
+              className="range range-xs range-warning w-full cursor-pointer"
+            />
+          </div>
+          <div className="flex justify-between text-[10px] text-[var(--color-brand-muted)] font-mono mt-1">
+            <span>₹50</span>
+            <span>₹300</span>
+          </div>
+        </div>
       </div>
 
-      {/* Highlights Checkbox */}
+      {/* Highlights Toggle Switch (#01 Toggle Squash) */}
       <div className="pt-4 border-t border-[var(--color-brand-border)]">
         <h3 className="font-heading font-extrabold text-sm text-[var(--color-brand-chocolate)] mb-3">
           {t.menuHighlights}
         </h3>
-        <label className="flex items-center gap-2 text-xs text-[var(--color-brand-chocolate)] cursor-pointer select-none">
+        <label className="flex items-center justify-between gap-2 text-xs text-[var(--color-brand-chocolate)] cursor-pointer select-none">
+          <span className="font-semibold flex items-center gap-1.5">
+            <Sparkles size={14} className="text-amber-500" /> {t.menuBestsellersOnly}
+          </span>
           <input
             type="checkbox"
             checked={onlyBestsellers}
             onChange={(e) => setOnlyBestsellers(e.target.checked)}
-            className="rounded text-[var(--color-brand-primary-dark)] focus:ring-[var(--color-brand-primary)]"
+            className="toggle toggle-sm toggle-warning toggle-squash"
           />
-          <span className="font-semibold flex items-center gap-1.5">
-            <Sparkles size={14} className="text-amber-500" /> {t.menuBestsellersOnly}
-          </span>
         </label>
       </div>
 
@@ -267,7 +335,7 @@ export default function ShopPage() {
           <div className="flex items-center gap-2 overflow-x-auto pb-1 scrollbar-none">
             <button
               onClick={() => handleCategoryChange('')}
-              className={`px-3 py-1.5 rounded-full text-xs font-bold whitespace-nowrap transition-all cursor-pointer flex-shrink-0 ${
+              className={`px-3 py-1.5 rounded-full text-xs font-bold whitespace-nowrap tab-pill-glide active:scale-95 cursor-pointer flex-shrink-0 ${
                 !selectedCategory
                   ? 'bg-[var(--color-brand-primary)] text-[#1E1008] shadow-xs'
                   : 'bg-[var(--color-brand-surface)] text-[var(--color-brand-chocolate)] border border-[var(--color-brand-border)] hover:border-[var(--color-brand-primary)]'
@@ -282,7 +350,7 @@ export default function ShopPage() {
                 <button
                   key={cat.id}
                   onClick={() => handleCategoryChange(cat.slug)}
-                  className={`px-3 py-1.5 rounded-full text-xs font-bold whitespace-nowrap transition-all cursor-pointer flex-shrink-0 ${
+                  className={`px-3 py-1.5 rounded-full text-xs font-bold whitespace-nowrap tab-pill-glide active:scale-95 cursor-pointer flex-shrink-0 ${
                     isSelected
                       ? 'bg-[var(--color-brand-primary)] text-[#1E1008] shadow-xs'
                       : 'bg-[var(--color-brand-surface)] text-[var(--color-brand-chocolate)] border border-[var(--color-brand-border)] hover:border-[var(--color-brand-primary)]'
@@ -452,15 +520,15 @@ export default function ShopPage() {
 
           {/* Right Product Grid (9 cols) */}
           <main className="lg:col-span-9">
-            {/* Loading State */}
+            {/* Loading State (#05 Skeleton Handoff) */}
             {loading ? (
-              <div className="grid grid-cols-2 lg:grid-cols-3 gap-3.5 sm:gap-5 animate-pulse" aria-label="Loading products">
+              <div className="grid grid-cols-2 lg:grid-cols-3 gap-3.5 sm:gap-5" aria-label="Loading products">
                 {[...Array(6)].map((_, i) => (
-                  <div key={i} className="bg-white rounded-2xl p-4 border border-gray-200 space-y-3">
-                    <div className="aspect-square bg-gray-200 rounded-xl" />
-                    <div className="h-4 bg-gray-200 rounded w-3/4" />
-                    <div className="h-3 bg-gray-200 rounded w-1/2" />
-                    <div className="h-9 bg-gray-200 rounded-xl" />
+                  <div key={i} className="bg-[var(--color-brand-surface)] rounded-2xl p-4 border border-[var(--color-brand-border)] space-y-3">
+                    <div className="aspect-square skeleton-handoff rounded-xl" />
+                    <div className="h-4 skeleton-handoff rounded w-3/4" />
+                    <div className="h-3 skeleton-handoff rounded w-1/2" />
+                    <div className="h-9 skeleton-handoff rounded-xl" />
                   </div>
                 ))}
               </div>

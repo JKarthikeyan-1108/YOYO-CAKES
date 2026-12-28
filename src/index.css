@@ -824,3 +824,119 @@ html.dark header.bg-white\/95 {
 .animate-crumb-3 { animation: crumbBurst3 0.7s ease-out forwards; }
 .animate-crumb-4 { animation: crumbBurst4 0.7s ease-out forwards; }
 
+/* ===== VIDEO-INSPIRED MICRO-INTERACTIONS ===== */
+@keyframes uiShake {
+  0%, 100% { transform: translateX(0); }
+  20% { transform: translateX(-7px); }
+  40% { transform: translateX(6px); }
+  60% { transform: translateX(-4px); }
+  80% { transform: translateX(3px); }
+}
+
+@keyframes petalSpin {
+  0% { transform: rotate(0deg); }
+  100% { transform: rotate(360deg); }
+}
+
+@keyframes verifiedPop {
+  0% { transform: scale(0.45) rotate(-14deg); opacity: 0; }
+  65% { transform: scale(1.08) rotate(4deg); opacity: 1; }
+  100% { transform: scale(1) rotate(0deg); opacity: 1; }
+}
+
+@keyframes skeletonShimmer {
+  0% { background-position: -200% 0; }
+  100% { background-position: 200% 0; }
+}
+
+@keyframes liquidSlosh {
+  0% { transform: translateX(0) translateY(0); }
+  50% { transform: translateX(-12%) translateY(-1.5px); }
+  100% { transform: translateX(0) translateY(0); }
+}
+
+@keyframes searchExpand {
+  0% { opacity: 0; transform: scaleX(0.72) translateY(-4px); }
+  100% { opacity: 1; transform: scaleX(1) translateY(0); }
+}
+
+@keyframes originPop {
+  0% { opacity: 0; transform: scale(0.9); }
+  100% { opacity: 1; transform: scale(1); }
+}
+
+@keyframes progressSweep {
+  0% { transform: translateX(-75%); }
+  100% { transform: translateX(185%); }
+}
+
+.animate-shake {
+  animation: uiShake 0.42s cubic-bezier(0.36, 0.07, 0.19, 0.97) both;
+}
+
+.animate-petal-spin {
+  animation: petalSpin 1.15s linear infinite;
+}
+
+.animate-verified-pop {
+  animation: verifiedPop 0.48s cubic-bezier(0.34, 1.56, 0.64, 1) both;
+}
+
+.skeleton-handoff {
+  background: linear-gradient(
+    110deg,
+    var(--color-brand-cream-dark) 20%,
+    color-mix(in srgb, var(--color-brand-surface) 75%, transparent) 42%,
+    var(--color-brand-cream-dark) 64%
+  );
+  background-size: 220% 100%;
+  animation: skeletonShimmer 1.35s ease-in-out infinite;
+}
+
+.animate-liquid-slosh {
+  animation: liquidSlosh 1.6s ease-in-out infinite;
+}
+
+.animate-search-expand {
+  transform-origin: top right;
+  animation: searchExpand 0.24s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.origin-aware-menu {
+  transform-origin: top right;
+  animation: originPop 0.2s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.animate-progress-sweep {
+  animation: progressSweep 1.1s ease-in-out infinite;
+}
+
+/* Toggle Squash: stretches horizontally during transition, snaps round cleanly */
+.toggle-squash {
+  transition: transform 0.22s cubic-bezier(0.34, 1.56, 0.64, 1), background-color 0.2s ease, border-color 0.2s ease;
+}
+.toggle-squash:active {
+  transform: scaleX(1.18) scaleY(0.92);
+}
+
+/* Tab Pill Glide: elastic front-lead / smooth follow curve */
+.tab-pill-glide {
+  transition: transform 0.34s cubic-bezier(0.22, 1.28, 0.36, 1), width 0.34s cubic-bezier(0.22, 1.28, 0.36, 1), background-color 0.2s ease;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-shake,
+  .animate-petal-spin,
+  .animate-verified-pop,
+  .skeleton-handoff,
+  .animate-liquid-slosh,
+  .animate-search-expand,
+  .origin-aware-menu,
+  .animate-progress-sweep,
+  .toggle-squash,
+  .tab-pill-glide {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+

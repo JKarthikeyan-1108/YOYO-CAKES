@@ -450,8 +450,8 @@ export default function Navbar() {
                   </div>
                 </Link>
 
-                {/* Dropdown */}
-                <div className="absolute right-0 top-full mt-1 w-56 bg-white rounded-xl shadow-elevated border border-gray-200 opacity-0 invisible group-hover:opacity-100 group-hover:visible transition-all duration-150 p-3 z-50">
+                {/* Dropdown (Origin-Aware Menu) */}
+                <div className="absolute right-0 top-full mt-1 w-56 bg-white rounded-xl shadow-elevated border border-gray-200 opacity-0 invisible scale-90 origin-top-right group-hover:opacity-100 group-hover:visible group-hover:scale-100 transition-all duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] p-3 z-50">
                   {user ? (
                     <div>
                       <div className="pb-2 mb-2 border-b border-gray-100">
@@ -567,9 +567,9 @@ export default function Navbar() {
           </div>
         </div>
 
-        {/* Mobile Search Bar (slides down when toggled) */}
+        {/* Mobile Search Bar (Search Expand transition) */}
         {isMobileSearchVisible && (
-          <div className="sm:hidden px-3 pb-2.5 animate-fade-in">
+          <div className="sm:hidden px-3 pb-2.5 animate-search-expand">
             <form onSubmit={handleSearch} className="flex rounded-full overflow-hidden border border-[var(--color-brand-border)] focus-within:border-[var(--color-brand-primary)] focus-within:ring-2 focus-within:ring-[var(--color-brand-primary)]/20 bg-[var(--color-brand-surface-elevated)]">
               <div className="relative flex-1 flex items-center">
                 <Search size={16} className="ml-3 text-[var(--color-brand-muted)] flex-shrink-0" />
@@ -641,39 +641,6 @@ export default function Navbar() {
           </div>
         )}
 
-        {/* Desktop Sub-Navigation Bar with horizontal scroll categories */}
-        <div className="hidden sm:block bg-[var(--color-brand-strip-bg)] text-[var(--color-brand-strip-text)] text-xs font-medium overflow-x-auto scrollbar-none border-b border-[var(--color-brand-border)]/40">
-          <div className="container-main flex items-center gap-4 sm:gap-5 py-2 whitespace-nowrap">
-            <Link to="/shop" className="flex items-center gap-1.5 hover:text-[var(--color-brand-primary)] font-bold">
-              <Menu size={14} /> {t.navAllProducts}
-            </Link>
-            <Link to="/shop?sort=bestseller" className="hover:text-[var(--color-brand-primary)] flex items-center gap-1">
-              <Sparkles size={12} className="text-[var(--color-brand-primary)]" /> {t.menuBestsellersOnly}
-            </Link>
-
-            <Link to="/shop?category=cakes" className="hover:text-[var(--color-brand-primary)]">
-              {CATEGORY_LABELS.cakes[language]}
-            </Link>
-            <Link to="/shop?category=brownies" className="hover:text-[var(--color-brand-primary)]">
-              {CATEGORY_LABELS.brownies[language]}
-            </Link>
-            <Link to="/shop?category=tiramisu-desserts" className="hover:text-[var(--color-brand-primary)]">
-              {CATEGORY_LABELS['tiramisu-desserts'][language]}
-            </Link>
-            <Link to="/shop?category=mini-jar-cakes" className="hover:text-[var(--color-brand-primary)]">
-              {CATEGORY_LABELS['mini-jar-cakes'][language]}
-            </Link>
-            <Link to="/shop?category=tea-cakes-pies" className="hover:text-[var(--color-brand-primary)]">
-              {CATEGORY_LABELS['tea-cakes-pies'][language]}
-            </Link>
-            <Link to="/about" className="hover:text-[var(--color-brand-primary)]">
-              Our Story
-            </Link>
-            <Link to="/contact" className="hover:text-[var(--color-brand-primary)]">
-              Bulk & Corporate
-            </Link>
-          </div>
-        </div>
       </header>
 
       {/* ===== MOBILE NAVIGATION DRAWER ===== */}

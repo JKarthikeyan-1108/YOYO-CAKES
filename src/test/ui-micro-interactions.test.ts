@@ -1,0 +1,145 @@
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
+import React from 'react';
+import { render, screen, fireEvent, cleanup, act } from '@testing-library/react';
+import { MemoryRouter } from 'react-router-dom';
+import {
+  SegmentedOtpInput,
+  HoldToConfirmButton,
+  ProgressMorphButton,
+  LiquidHeart,
+  VerifiedScallopedBadge,
+} from '@/components/common/MicroInteractions';
+import ShopPage from '@/pages/ShopPage';
+import { useLanguageStore } from '@/stores/languageStore';
+
+describe('Video UI Micro-Interactions & Auth/Map Enhancements', () => {
+  beforeEach(() => {
+    localStorage.clear();
+    useLanguageStore.getState().setLanguage('en');
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+    cleanup();
+  });
+
+  it('SegmentedOtpInput displays 6 digit boxes, shakes on error, and shows resend timer', () => {
+    const onChange = vi.fn();
+    const { container } = render(
+      React.createElement(SegmentedOtpInput, {
+        value: '123',
+        onChange,
+        placeholder: 'Enter 6-digit OTP',
+        hasError: true,
+        resendSeconds: 24,
+        testId: 'otp-test-input',
+      })
+    );
+
+    const input = screen.getByTestId('otp-test-input') as HTMLInputElement;
+    fireEvent.change(input, { target: { value: '12ab3456' } });
+    expect(onChange).toHaveBeenCalledWith('123456');
+
+    expect(container.querySelector('.animate-shake')).not.toBeNull();
+    expect(screen.getByText(/Resend code in/i)).toHaveTextContent('24s');
+  });
+
+  it('HoldToConfirmButton drains back on early release and confirms only after holdDurationMs', () => {
+    vi.useFakeTimers();
+    let nowMs = 1000;
+    const perfSpy = vi.spyOn(performance, 'now').mockImplementation(() => nowMs);
+    const rafSpy = vi
+      .spyOn(window, 'requestAnimationFrame')
+      .mockImplementation((cb: FrameRequestCallback) =>
+        window.setTimeout(() => cb(nowMs), 16) as unknown as number
+      );
+    const cancelSpy = vi
+      .spyOn(window, 'cancelAnimationFrame')
+      .mockImplementation((id: number) => window.clearTimeout(id));
+
+    const onConfirm = vi.fn();
+    try {
+      render(
+        React.createElement(HoldToConfirmButton, {
+          onConfirm,
+          holdDurationMs: 600,
+          label: 'Clear all items',
+          holdingLabel: 'Hold to clear...',
+        })
+      );
+
+      const btn = screen.getByRole('button', { name: /Clear all items/i });
+
+      // Early release after 200ms should not trigger confirmation
+      fireEvent.pointerDown(btn);
+      act(() => {
+        nowMs = 1200;
+        vi.advanceTimersByTime(16);
+      });
+      fireEvent.pointerUp(btn);
+      expect(onConfirm).not.toHaveBeenCalled();
+
+      // Holding full 600ms triggers confirmation
+      fireEvent.pointerDown(btn);
+      act(() => {
+        nowMs = 1900;
+        vi.advanceTimersByTime(32);
+      });
+      expect(onConfirm).toHaveBeenCalledTimes(1);
+    } finally {
+      perfSpy.mockRestore();
+      rafSpy.mockRestore();
+      cancelSpy.mockRestore();
+    }
+  });
+
+  it('ProgressMorphButton morphs to pill spinner and VerifiedScallopedBadge pops', () => {
+    const { rerender } = render(
+      React.createElement(
+        ProgressMorphButton,
+        { loading: false, loadingLabel: 'Processing...' },
+        'Confirm Pickup Order'
+      )
+    );
+    const idleBtn = screen.getByRole('button', { name: 'Confirm Pickup Order' });
+    expect(idleBtn).not.toBeDisabled();
+
+    rerender(
+      React.createElement(
+        ProgressMorphButton,
+        { loading: true, loadingLabel: 'Processing...' },
+        'Confirm Pickup Order'
+      )
+    );
+    const loadingBtn = screen.getByRole('button', { name: /Processing/i });
+    expect(loadingBtn).toBeDisabled();
+    expect(loadingBtn.className).toContain('rounded-full');
+
+    const { container } = render(React.createElement(VerifiedScallopedBadge, { size: 48 }));
+    expect(container.querySelector('.animate-verified-pop')).not.toBeNull();
+  });
+
+  it('LiquidHeart activates liquid slosh wave only when filled', () => {
+    const { container, rerender } = render(React.createElement(LiquidHeart, { filled: false }));
+    expect(container.querySelector('.animate-liquid-slosh')).toBeNull();
+
+    rerender(React.createElement(LiquidHeart, { filled: true }));
+    expect(container.querySelector('.animate-liquid-slosh')).not.toBeNull();
+  });
+
+  it('ShopPage filters products with Max Price Cap slider and Bestsellers Toggle Squash switch', () => {
+    render(
+      React.createElement(MemoryRouter, { initialEntries: ['/shop'] }, React.createElement(ShopPage))
+    );
+
+    const slider = screen.getByLabelText('Maximum price cap slider') as HTMLInputElement;
+    expect(slider.value).toBe('300');
+
+    fireEvent.change(slider, { target: { value: '100' } });
+    expect(screen.getByText('Up to ₹100')).toBeInTheDocument();
+
+    // Tiramisu ₹300 should be filtered out under ₹100 cap, whereas Brownie ₹50 stays
+    expect(screen.queryByText('Chocolate Tiramisu')).not.toBeInTheDocument();
+    expect(screen.getByText('Brownie')).toBeInTheDocument();
+  });
+});
