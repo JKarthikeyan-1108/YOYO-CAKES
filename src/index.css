@@ -924,47 +924,6 @@ html.dark header.bg-white\/95 {
   transition: transform 0.34s cubic-bezier(0.22, 1.28, 0.36, 1), width 0.34s cubic-bezier(0.22, 1.28, 0.36, 1), background-color 0.2s ease;
 }
 
-/* Split-merge interlocking emblem & liquid wave sweep choreography */
-@keyframes lobeMergeLeft {
-  0% { opacity: 0; transform: translate(-18px, -10px) rotate(-32deg) scale(0.8); }
-  100% { opacity: 1; transform: translate(0, 0) rotate(0deg) scale(1); }
-}
-
-@keyframes lobeMergeRight {
-  0% { opacity: 0; transform: translate(18px, 10px) rotate(32deg) scale(0.8); }
-  100% { opacity: 1; transform: translate(0, 0) rotate(0deg) scale(1); }
-}
-
-@keyframes ribbonSweepForward {
-  0% { opacity: 0; transform: translateY(34px) scaleY(0.75); }
-  30% { opacity: 0.92; transform: translateY(-10px) scaleY(1.18); }
-  70% { opacity: 0.72; transform: translateY(-18px) scaleY(1.06); }
-  100% { opacity: 0; transform: translateY(-28px) scaleY(0.85); }
-}
-
-@keyframes ribbonSweepReverse {
-  0% { opacity: 0; transform: translateY(-24px) scaleY(0.8); }
-  35% { opacity: 0.92; transform: translateY(10px) scaleY(1.18); }
-  70% { opacity: 0.7; transform: translateY(16px) scaleY(1.04); }
-  100% { opacity: 0; transform: translateY(28px) scaleY(0.85); }
-}
-
-.animate-lobe-left {
-  animation: lobeMergeLeft 0.7s cubic-bezier(0.22, 1, 0.36, 1) both;
-}
-
-.animate-lobe-right {
-  animation: lobeMergeRight 0.7s cubic-bezier(0.22, 1, 0.36, 1) both;
-}
-
-.animate-ribbon-forward {
-  animation: ribbonSweepForward 0.75s cubic-bezier(0.65, 0, 0.35, 1) both;
-}
-
-.animate-ribbon-reverse {
-  animation: ribbonSweepReverse 0.75s cubic-bezier(0.65, 0, 0.35, 1) both;
-}
-
 @media (prefers-reduced-motion: reduce) {
   .animate-shake,
   .animate-petal-spin,
@@ -975,11 +934,7 @@ html.dark header.bg-white\/95 {
   .origin-aware-menu,
   .animate-progress-sweep,
   .toggle-squash,
-  .tab-pill-glide,
-  .animate-lobe-left,
-  .animate-lobe-right,
-  .animate-ribbon-forward,
-  .animate-ribbon-reverse {
+  .tab-pill-glide {
     animation: none !important;
     transition: none !important;
   }

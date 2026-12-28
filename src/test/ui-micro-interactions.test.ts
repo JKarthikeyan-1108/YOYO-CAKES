@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import React from 'react';
-import { render, screen, fireEvent, cleanup, act } from '@testing-library/react';
+import { render, screen, fireEvent, cleanup, act, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import {
   SegmentedOtpInput,
@@ -177,7 +177,7 @@ describe('Video UI Micro-Interactions & Auth/Map Enhancements', () => {
     }
   });
 
-  it('LoginPage morphs in-place with sweeping liquid-wave ribbons, brand headlines, and theme-color sync', () => {
+  it('LoginPage morphs in-place with Motion ribbons, Bezier wave path, brand headlines, preserved inputs, and theme-color sync', async () => {
     const metaTag = document.createElement('meta');
     metaTag.setAttribute('name', 'theme-color');
     metaTag.setAttribute('content', '#FFF8F0');
@@ -196,29 +196,71 @@ describe('Video UI Micro-Interactions & Auth/Map Enhancements', () => {
       expect(screen.queryByTestId('liquid-wave-ribbons')).toBeNull();
       expect(metaTag.getAttribute('content')).toBe('#6A4636');
 
+      // Enter email/password before morphing so we can assert they remain mounted and preserved
+      const emailInput = screen.getByLabelText('Email') as HTMLInputElement;
+      const passwordInput = screen.getByLabelText('Password') as HTMLInputElement;
+      fireEvent.change(emailInput, { target: { value: 'sweet@yoyocakes.in' } });
+      fireEvent.change(passwordInput, { target: { value: 'cocoa123' } });
+
       // Morph in-place to Sign Up
       fireEvent.click(screen.getByRole('button', { name: 'Sign up' }));
+      await waitFor(() => {
+        expect(screen.getByRole('heading', { name: /Create Your Sweet Account/i })).toBeInTheDocument();
+      });
       expect(screen.getByTestId('liquid-wave-ribbons')).toBeInTheDocument();
-      expect(screen.getByRole('heading', { name: /Create Your Sweet Account/i })).toBeInTheDocument();
       expect(screen.getByLabelText('Full name')).toBeInTheDocument();
       expect(screen.getByLabelText('Confirm password')).toBeInTheDocument();
+      expect(emailInput.value).toBe('sweet@yoyocakes.in');
+      expect(passwordInput.value).toBe('cocoa123');
       expect(screen.getByRole('button', { name: 'Create account' })).toBeInTheDocument();
       expect(metaTag.getAttribute('content')).toBe('#B08463');
 
       // Reverse morph back via Back chevron
       fireEvent.click(screen.getByRole('button', { name: 'Back to Log in' }));
-      expect(screen.getByRole('heading', { name: 'Welcome Back' })).toBeInTheDocument();
+      await waitFor(() => {
+        expect(screen.getByRole('heading', { name: 'Welcome Back' })).toBeInTheDocument();
+      });
+      expect(emailInput.value).toBe('sweet@yoyocakes.in');
       expect(metaTag.getAttribute('content')).toBe('#6A4636');
 
       // In-place Forgot password mode (replaces dead /forgot-password route)
       fireEvent.click(screen.getByRole('button', { name: 'Forgot password?' }));
-      expect(screen.getByRole('heading', { name: 'Reset Password' })).toBeInTheDocument();
+      await waitFor(() => {
+        expect(screen.getByRole('heading', { name: 'Reset Password' })).toBeInTheDocument();
+      });
       expect(screen.getByRole('button', { name: 'Send reset code link' })).toBeInTheDocument();
 
       view.unmount();
       expect(metaTag.getAttribute('content')).toBe('#FFF8F0');
     } finally {
       metaTag.remove();
+    }
+  });
+
+  it('LoginPage skips sweeping ribbon layers when prefers-reduced-motion is enabled', async () => {
+    const originalMatchMedia = window.matchMedia;
+    window.matchMedia = vi.fn().mockImplementation((query: string) => ({
+      matches: query === '(prefers-reduced-motion: reduce)',
+      media: query,
+      onchange: null,
+      addListener: vi.fn(),
+      removeListener: vi.fn(),
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+      dispatchEvent: vi.fn(),
+    }));
+
+    useAuthStore.setState({ user: null, isAdmin: false, loading: false, initialized: true, error: null });
+    render(React.createElement(MemoryRouter, { initialEntries: ['/login'] }, React.createElement(LoginPage)));
+
+    try {
+      fireEvent.click(screen.getByRole('button', { name: 'Sign up' }));
+      await waitFor(() => {
+        expect(screen.getByRole('heading', { name: /Create Your Sweet Account/i })).toBeInTheDocument();
+      });
+      expect(screen.queryByTestId('liquid-wave-ribbons')).toBeNull();
+    } finally {
+      window.matchMedia = originalMatchMedia;
     }
   });
 });

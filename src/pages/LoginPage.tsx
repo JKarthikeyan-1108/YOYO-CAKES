@@ -19,6 +19,7 @@ import {
 import toast from 'react-hot-toast';
 import { useAuthStore } from '@/stores/authStore';
 import { useThemeStore } from '@/stores/themeStore';
+import { motion, AnimatePresence, stagger, useReducedMotion } from 'motion/react';
 import BrandLogo from '@/components/common/BrandLogo';
 import {
   ProgressMorphButton,
@@ -33,10 +34,73 @@ interface LoginPageProps {
   initialMode?: 'login' | 'signup';
 }
 
+const LIQUID_EASE = [0.65, 0, 0.35, 1] as const;
+
+// Matched 2-cubic-Bezier command sequences so motion.path morphs `d` smoothly without snapping
+const LOGIN_WAVE_PATH =
+  'M0,48 C240,86 480,76 720,56 C960,36 1200,32 1440,42 L1440,120 L0,120 Z';
+const SIGNUP_WAVE_PATH =
+  'M0,56 C160,104 380,10 720,42 C1040,72 1260,8 1440,26 L1440,120 L0,120 Z';
+
+const RIBBON_LAYERS = [
+  {
+    color: 'rgba(91, 59, 45, 0.62)',
+    path: 'M0,58 C240,12 520,108 920,34 C1180,-10 1320,76 1440,36 L1440,120 L0,120 Z',
+  },
+  {
+    color: 'rgba(166, 123, 91, 0.56)',
+    path: 'M0,70 C300,110 620,16 1020,60 C1220,84 1340,20 1440,48 L1440,120 L0,120 Z',
+  },
+  {
+    color: 'rgba(220, 188, 161, 0.52)',
+    path: 'M0,44 C380,96 760,24 1140,78 C1290,98 1380,34 1440,56 L1440,120 L0,120 Z',
+  },
+  {
+    color: 'rgba(243, 226, 208, 0.45)',
+    path: 'M0,66 C420,26 840,96 1120,68 C1280,52 1360,44 1440,40 L1440,120 L0,120 Z',
+  },
+] as const;
+
+const ribbonContainerVariants = {
+  hidden: {},
+  visible: {
+    transition: {
+      delayChildren: stagger(0.055),
+    },
+  },
+  exit: {
+    transition: {
+      delayChildren: stagger(0.04, { from: 'last' }),
+    },
+  },
+};
+
+const ribbonLayerVariants = {
+  hidden: (dir: 'forward' | 'reverse') => ({
+    opacity: 0,
+    y: dir === 'forward' ? 34 : -24,
+    scaleY: 0.78,
+  }),
+  visible: (dir: 'forward' | 'reverse') => ({
+    opacity: [0, 0.92, 0.72, 0],
+    y: dir === 'forward' ? [34, -10, -18, -28] : [-24, 10, 16, 28],
+    scaleY: [0.78, 1.18, 1.06, 0.85],
+    transition: {
+      duration: 0.74,
+      times: [0, 0.3, 0.7, 1],
+      ease: LIQUID_EASE,
+    },
+  }),
+  exit: {
+    opacity: 0,
+    transition: { duration: 0.15 },
+  },
+};
+
 /**
  * Custom split-merge dual-lobe interlocking emblem (recreates the Duet-style lockup for YOYO).
  */
-function SplitMergeEmblem({ size = 30 }: { size?: number }) {
+function SplitMergeEmblem({ size = 30, reduceMotion = false }: { size?: number; reduceMotion?: boolean }) {
   return (
     <svg
       width={size}
@@ -47,19 +111,29 @@ function SplitMergeEmblem({ size = 30 }: { size?: number }) {
       className="flex-shrink-0 overflow-visible"
     >
       <circle cx="20" cy="20" r="19" fill="rgba(255,255,255,0.08)" stroke="rgba(255,255,255,0.22)" strokeWidth="1.2" />
-      <g className="animate-lobe-left">
+      <motion.g
+        initial={reduceMotion ? false : { opacity: 0, x: -18, y: -10, rotate: -32, scale: 0.8 }}
+        animate={{ opacity: 1, x: 0, y: 0, rotate: 0, scale: 1 }}
+        transition={{ duration: reduceMotion ? 0 : 0.7, ease: [0.22, 1, 0.36, 1] }}
+        style={{ transformOrigin: '20px 20px' }}
+      >
         <path
           d="M20 7C13.5 7 9.5 11.5 9.5 17C9.5 21.8 13.8 23.6 18.6 21C21.2 19.6 22.8 17.5 21.4 13.2C20.6 10.6 22.4 7.5 20 7Z"
           fill="#FFF8F0"
         />
-      </g>
-      <g className="animate-lobe-right">
+      </motion.g>
+      <motion.g
+        initial={reduceMotion ? false : { opacity: 0, x: 18, y: 10, rotate: 32, scale: 0.8 }}
+        animate={{ opacity: 1, x: 0, y: 0, rotate: 0, scale: 1 }}
+        transition={{ duration: reduceMotion ? 0 : 0.7, ease: [0.22, 1, 0.36, 1] }}
+        style={{ transformOrigin: '20px 20px' }}
+      >
         <path
           d="M20 33C26.5 33 30.5 28.5 30.5 23C30.5 18.2 26.2 16.4 21.4 19C18.8 20.4 17.2 22.5 18.6 26.8C19.4 29.4 17.6 32.5 20 33Z"
           fill="#E5B88F"
           fillOpacity="0.88"
         />
-      </g>
+      </motion.g>
     </svg>
   );
 }
@@ -230,6 +304,12 @@ export default function LoginPage({ initialMode = 'login' }: LoginPageProps) {
     }
   };
 
+  const motionReduced = Boolean(useReducedMotion());
+  const shouldReduceMotion =
+    motionReduced ||
+    (typeof window !== 'undefined' &&
+      typeof window.matchMedia === 'function' &&
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches);
   const isSignUp = mode === 'signup';
   const isAdminTab = mode === 'admin';
   const isForgot = mode === 'forgot';
@@ -243,9 +323,7 @@ export default function LoginPage({ initialMode = 'login' }: LoginPageProps) {
   }, [isSignUp]);
 
   // Curved Bezier divider geometry morphs gently on Login vs steeper diagonal wave on Sign Up
-  const dividerPath = isSignUp
-    ? 'M0,56 C160,104 380,10 720,42 C1040,72 1260,8 1440,26 L1440,120 L0,120 Z'
-    : 'M0,48 C340,94 1060,26 1440,42 L1440,120 L0,120 Z';
+  const dividerPath = isSignUp ? SIGNUP_WAVE_PATH : LOGIN_WAVE_PATH;
 
   return (
     <div className="min-h-[calc(100vh-80px)] bg-[var(--color-brand-cream)] flex flex-col justify-center items-center px-4 py-8 sm:py-12">
@@ -328,39 +406,55 @@ export default function LoginPage({ initialMode = 'login' }: LoginPageProps) {
           {/* RIGHT SINGLE-SCREEN MORPH AUTH PANEL (Mobile & Desktop) */}
           <div className="lg:col-span-7 flex flex-col justify-between bg-[var(--color-brand-surface)]">
             {/* Curved Liquid-Wave Morph Header (All Viewports) */}
-            <div
+            <motion.div
               className={`relative px-6 sm:px-9 pt-6 pb-14 overflow-hidden ${isSignUp ? 'text-[#2B150C]' : 'text-white'}`}
-              style={{
+              initial={false}
+              animate={{
                 background: isSignUp
                   ? 'linear-gradient(135deg, #B08463 0%, #C9A184 55%, #A67B5B 100%)'
                   : 'linear-gradient(135deg, #6A4636 0%, #7F5643 55%, #5B3B2D 100%)',
-                transition: 'background 0.65s cubic-bezier(0.65, 0, 0.35, 1)',
               }}
+              transition={{ duration: shouldReduceMotion ? 0 : 0.68, ease: LIQUID_EASE }}
             >
               {/* Top-left Brand Lockup <-> Back Chevron Morph */}
               <div className="relative z-20 flex items-center justify-between mb-5 min-h-[34px]">
-                {isSignUp || isForgot ? (
-                  <button
-                    type="button"
-                    onClick={() => switchMode('login')}
-                    aria-label="Back to Log in"
-                    className={`inline-flex items-center gap-1 px-2.5 py-1.5 -ml-2 rounded-xl text-xs font-bold transition-all cursor-pointer animate-fade-in ${
-                      isSignUp
-                        ? 'bg-[#2B150C]/10 hover:bg-[#2B150C]/18 text-[#2B150C]'
-                        : 'bg-white/10 hover:bg-white/20 text-white'
-                    }`}
-                  >
-                    <ChevronLeft size={17} />
-                    <span>Back</span>
-                  </button>
-                ) : (
-                  <Link to="/" className="inline-flex items-center gap-2.5 animate-fade-in">
-                    <SplitMergeEmblem size={30} />
-                    <span className="font-heading text-base font-black tracking-tight text-[#FFF8F0]">
-                      YOYO CAKES
-                    </span>
-                  </Link>
-                )}
+                <AnimatePresence mode="popLayout" initial={false}>
+                  {isSignUp || isForgot ? (
+                    <motion.button
+                      key="back-chevron"
+                      type="button"
+                      onClick={() => switchMode('login')}
+                      aria-label="Back to Log in"
+                      initial={shouldReduceMotion ? false : { opacity: 0, x: -12 }}
+                      animate={{ opacity: 1, x: 0 }}
+                      exit={shouldReduceMotion ? undefined : { opacity: 0, x: -8 }}
+                      transition={{ duration: shouldReduceMotion ? 0 : 0.24, ease: [0.22, 1, 0.36, 1] }}
+                      className={`inline-flex items-center gap-1 px-2.5 py-1.5 -ml-2 rounded-xl text-xs font-bold transition-colors cursor-pointer ${
+                        isSignUp
+                          ? 'bg-[#2B150C]/10 hover:bg-[#2B150C]/18 text-[#2B150C]'
+                          : 'bg-white/10 hover:bg-white/20 text-white'
+                      }`}
+                    >
+                      <ChevronLeft size={17} />
+                      <span>Back</span>
+                    </motion.button>
+                  ) : (
+                    <motion.div
+                      key="brand-lockup"
+                      initial={shouldReduceMotion ? false : { opacity: 0, x: 8 }}
+                      animate={{ opacity: 1, x: 0 }}
+                      exit={shouldReduceMotion ? undefined : { opacity: 0, x: 10 }}
+                      transition={{ duration: shouldReduceMotion ? 0 : 0.24, ease: [0.22, 1, 0.36, 1] }}
+                    >
+                      <Link to="/" className="inline-flex items-center gap-2.5">
+                        <SplitMergeEmblem size={30} reduceMotion={shouldReduceMotion} />
+                        <span className="font-heading text-base font-black tracking-tight text-[#FFF8F0]">
+                          YOYO CAKES
+                        </span>
+                      </Link>
+                    </motion.div>
+                  )}
+                </AnimatePresence>
 
                 {!isSignUp && !isForgot && (
                   <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-white/10 border border-white/15 text-[10px] font-bold tracking-wider uppercase text-[#F3E2D0]">
@@ -371,65 +465,89 @@ export default function LoginPage({ initialMode = 'login' }: LoginPageProps) {
 
               {/* Headline Cross-Fade / Slide Morph */}
               <div className="relative z-20 min-h-[76px] flex flex-col justify-end">
-                {isSignUp ? (
-                  <div key="headline-signup" className="animate-fade-in">
-                    <h1 className="font-heading text-3xl sm:text-4xl font-black leading-[1.04] tracking-tight text-[#2B150C]">
-                      <span className="block">Create</span>
-                      <span className="block">Your Sweet</span>
-                      <span className="block">Account</span>
-                    </h1>
-                  </div>
-                ) : isForgot ? (
-                  <div key="headline-forgot" className="animate-fade-in">
-                    <h1 className="font-heading text-2xl sm:text-3xl font-black text-white tracking-tight">
-                      Reset Password
-                    </h1>
-                    <p className="text-xs text-white/85 mt-1">
-                      Enter your email and we will send you a password reset link.
-                    </p>
-                  </div>
-                ) : (
-                  <div key="headline-login" className="animate-fade-in">
-                    <h1 className="font-heading text-2xl sm:text-3xl font-black text-white tracking-tight">
-                      {isAdminTab ? 'Administrator Login' : 'Welcome Back'}
-                    </h1>
-                    <p className="text-xs text-white/85 mt-1">
-                      {isAdminTab
-                        ? 'Secure dashboard access to manage products, pricing & orders.'
-                        : 'Pick up right where your cravings left off.'}
-                    </p>
-                  </div>
-                )}
+                <AnimatePresence mode="popLayout" initial={false}>
+                  {isSignUp ? (
+                    <motion.div
+                      key="headline-signup"
+                      layoutId={shouldReduceMotion ? undefined : 'auth-headline'}
+                      initial={shouldReduceMotion ? false : { opacity: 0, y: 12 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      exit={shouldReduceMotion ? undefined : { opacity: 0, y: -10 }}
+                      transition={{ duration: shouldReduceMotion ? 0 : 0.34, ease: [0.22, 1, 0.36, 1] }}
+                    >
+                      <h1 className="font-heading text-3xl sm:text-4xl font-black leading-[1.04] tracking-tight text-[#2B150C]">
+                        <span className="block">Create</span>
+                        <span className="block">Your Sweet</span>
+                        <span className="block">Account</span>
+                      </h1>
+                    </motion.div>
+                  ) : isForgot ? (
+                    <motion.div
+                      key="headline-forgot"
+                      layoutId={shouldReduceMotion ? undefined : 'auth-headline'}
+                      initial={shouldReduceMotion ? false : { opacity: 0, y: 12 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      exit={shouldReduceMotion ? undefined : { opacity: 0, y: -10 }}
+                      transition={{ duration: shouldReduceMotion ? 0 : 0.34, ease: [0.22, 1, 0.36, 1] }}
+                    >
+                      <h1 className="font-heading text-2xl sm:text-3xl font-black text-white tracking-tight">
+                        Reset Password
+                      </h1>
+                      <p className="text-xs text-white/85 mt-1">
+                        Enter your email and we will send you a password reset link.
+                      </p>
+                    </motion.div>
+                  ) : (
+                    <motion.div
+                      key={`headline-login-${isAdminTab ? 'admin' : 'member'}`}
+                      layoutId={shouldReduceMotion ? undefined : 'auth-headline'}
+                      initial={shouldReduceMotion ? false : { opacity: 0, y: 12 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      exit={shouldReduceMotion ? undefined : { opacity: 0, y: -10 }}
+                      transition={{ duration: shouldReduceMotion ? 0 : 0.34, ease: [0.22, 1, 0.36, 1] }}
+                    >
+                      <h1 className="font-heading text-2xl sm:text-3xl font-black text-white tracking-tight">
+                        {isAdminTab ? 'Administrator Login' : 'Welcome Back'}
+                      </h1>
+                      <p className="text-xs text-white/85 mt-1">
+                        {isAdminTab
+                          ? 'Secure dashboard access to manage products, pricing & orders.'
+                          : 'Pick up right where your cravings left off.'}
+                      </p>
+                    </motion.div>
+                  )}
+                </AnimatePresence>
               </div>
 
               {/* Stacked Semi-Translucent Sweeping Bezier Ribbon Waves (Mid-Transition Sweep) */}
-              {morphDirection && (
-                <div
-                  key={`ribbons-${morphKey}`}
-                  aria-hidden="true"
-                  data-testid="liquid-wave-ribbons"
-                  className="absolute inset-x-0 -bottom-2 h-24 pointer-events-none z-10"
-                >
-                  {[
-                    { color: 'rgba(91, 59, 45, 0.62)', delay: '0ms', path: 'M0,58 C240,12 520,108 920,34 C1180,-10 1320,76 1440,36 L1440,120 L0,120 Z' },
-                    { color: 'rgba(166, 123, 91, 0.56)', delay: '55ms', path: 'M0,70 C300,110 620,16 1020,60 C1220,84 1340,20 1440,48 L1440,120 L0,120 Z' },
-                    { color: 'rgba(220, 188, 161, 0.52)', delay: '110ms', path: 'M0,44 C380,96 760,24 1140,78 C1290,98 1380,34 1440,56 L1440,120 L0,120 Z' },
-                    { color: 'rgba(243, 226, 208, 0.45)', delay: '165ms', path: 'M0,66 C420,26 840,96 1440,40 L1440,120 L0,120 Z' },
-                  ].map((ribbon, idx) => (
-                    <svg
-                      key={idx}
-                      viewBox="0 0 1440 120"
-                      preserveAspectRatio="none"
-                      className={`absolute inset-0 w-full h-full ${
-                        morphDirection === 'forward' ? 'animate-ribbon-forward' : 'animate-ribbon-reverse'
-                      }`}
-                      style={{ animationDelay: ribbon.delay }}
-                    >
-                      <path d={ribbon.path} fill={ribbon.color} />
-                    </svg>
-                  ))}
-                </div>
-              )}
+              <AnimatePresence>
+                {!shouldReduceMotion && morphDirection && (
+                  <motion.div
+                    key={`ribbons-${morphKey}`}
+                    aria-hidden="true"
+                    data-testid="liquid-wave-ribbons"
+                    className="absolute inset-x-0 -bottom-2 h-24 pointer-events-none z-10"
+                    custom={morphDirection}
+                    variants={ribbonContainerVariants}
+                    initial="hidden"
+                    animate="visible"
+                    exit="exit"
+                  >
+                    {RIBBON_LAYERS.map((ribbon, idx) => (
+                      <motion.svg
+                        key={idx}
+                        viewBox="0 0 1440 120"
+                        preserveAspectRatio="none"
+                        className="absolute inset-0 w-full h-full"
+                        custom={morphDirection}
+                        variants={ribbonLayerVariants}
+                      >
+                        <path d={ribbon.path} fill={ribbon.color} />
+                      </motion.svg>
+                    ))}
+                  </motion.div>
+                )}
+              </AnimatePresence>
 
               {/* Smooth Curved Base Wave Divider into White Surface Sheet */}
               <svg
@@ -438,12 +556,13 @@ export default function LoginPage({ initialMode = 'login' }: LoginPageProps) {
                 preserveAspectRatio="none"
                 className="absolute bottom-0 left-0 w-full h-9 sm:h-11 z-10 text-[var(--color-brand-surface)] fill-current"
               >
-                <path
-                  d={dividerPath}
-                  style={{ transition: 'd 0.7s cubic-bezier(0.65, 0, 0.35, 1)' }}
+                <motion.path
+                  initial={false}
+                  animate={{ d: dividerPath }}
+                  transition={{ duration: shouldReduceMotion ? 0 : 0.7, ease: LIQUID_EASE }}
                 />
               </svg>
-            </div>
+            </motion.div>
 
             {/* White / Surface Rounded Card Body */}
             <div className="p-6 sm:p-9 -mt-4 rounded-t-[28px] bg-[var(--color-brand-surface)] flex-1 flex flex-col justify-between relative z-20">
