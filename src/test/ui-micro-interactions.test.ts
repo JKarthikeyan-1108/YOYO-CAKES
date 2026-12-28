@@ -10,7 +10,10 @@ import {
   VerifiedScallopedBadge,
 } from '@/components/common/MicroInteractions';
 import ShopPage from '@/pages/ShopPage';
+import LoginPage from '@/pages/LoginPage';
+import MobileAppInstallBanner from '@/components/common/MobileAppInstallBanner';
 import { useLanguageStore } from '@/stores/languageStore';
+import { useAuthStore } from '@/stores/authStore';
 
 describe('Video UI Micro-Interactions & Auth/Map Enhancements', () => {
   beforeEach(() => {
@@ -141,5 +144,63 @@ describe('Video UI Micro-Interactions & Auth/Map Enhancements', () => {
     // Tiramisu ₹300 should be filtered out under ₹100 cap, whereas Brownie ₹50 stays
     expect(screen.queryByText('Chocolate Tiramisu')).not.toBeInTheDocument();
     expect(screen.getByText('Brownie')).toBeInTheDocument();
+  });
+
+  it('MobileAppInstallBanner anchors cleanly at bottom without overlapping Navbar header', () => {
+    const originalMatchMedia = window.matchMedia;
+    window.matchMedia = vi.fn().mockImplementation(() => ({
+      matches: false,
+      media: '',
+      onchange: null,
+      addListener: vi.fn(),
+      removeListener: vi.fn(),
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+      dispatchEvent: vi.fn(),
+    }));
+
+    try {
+      render(React.createElement(MobileAppInstallBanner));
+      act(() => {
+        const evt = new Event('beforeinstallprompt');
+        Object.assign(evt, { prompt: vi.fn(), userChoice: Promise.resolve({ outcome: 'dismissed' }) });
+        window.dispatchEvent(evt);
+      });
+
+      const banner = screen.getByLabelText('Install mobile application');
+      expect(banner.className).toContain('bottom-20');
+      expect(banner.className).toContain('sm:bottom-5');
+      expect(banner.className).toContain('z-[60]');
+      expect(banner.className).not.toContain('top-4');
+    } finally {
+      window.matchMedia = originalMatchMedia;
+    }
+  });
+
+  it('LoginPage morphs in-place with sweeping liquid-wave ribbons between Login, Sign Up, and Forgot Password', () => {
+    useAuthStore.setState({ user: null, isAdmin: false, loading: false, initialized: true, error: null });
+    render(React.createElement(MemoryRouter, { initialEntries: ['/login'] }, React.createElement(LoginPage)));
+
+    // Initial Login state
+    expect(screen.getByRole('heading', { name: 'Welcome Back' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Log in' })).toBeInTheDocument();
+    expect(screen.queryByTestId('liquid-wave-ribbons')).toBeNull();
+
+    // Morph in-place to Sign Up
+    fireEvent.click(screen.getByRole('button', { name: 'Sign up' }));
+    expect(screen.getByTestId('liquid-wave-ribbons')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: /Create Something Sweet/i })).toBeInTheDocument();
+    expect(screen.getByLabelText('Full name')).toBeInTheDocument();
+    expect(screen.getByLabelText('Confirm password')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Create account' })).toBeInTheDocument();
+
+    // Reverse morph back via Back chevron
+    fireEvent.click(screen.getByRole('button', { name: 'Back to Log in' }));
+    expect(screen.getByRole('heading', { name: 'Welcome Back' })).toBeInTheDocument();
+
+    // In-place Forgot password mode (replaces dead /forgot-password route)
+    fireEvent.click(screen.getByRole('button', { name: 'Forgot password?' }));
+    expect(screen.getByRole('heading', { name: 'Reset Password' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Send reset code link' })).toBeInTheDocument();
   });
 });

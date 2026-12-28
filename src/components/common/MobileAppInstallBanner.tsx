@@ -86,10 +86,10 @@ export default function MobileAppInstallBanner() {
 
   return (
     <>
-      {/* Mobile Floating App Banner */}
+      {/* Floating App Banner (bottom-left on desktop, above BottomNav on mobile — never overlaps Navbar) */}
       <aside 
         aria-label="Install mobile application"
-        className="fixed top-2 sm:top-4 left-3 right-3 sm:left-auto sm:right-4 z-50 max-w-md mx-auto sm:mx-0 animate-slide-up"
+        className="fixed bottom-20 sm:top-auto sm:bottom-5 left-3 right-3 sm:left-5 sm:right-auto z-[60] max-w-sm mx-auto sm:mx-0 animate-slide-up"
       >
         <div className="bg-[var(--color-brand-surface)] border-2 border-[var(--color-brand-primary)] rounded-2xl p-3 sm:p-3.5 shadow-2xl backdrop-blur-md flex items-center justify-between gap-3">
           
@@ -139,7 +139,7 @@ export default function MobileAppInstallBanner() {
       {/* iOS "Add to Home Screen" Bottom Sheet Modal */}
       {showIOSInstructions && (
         <div
-          className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4 animate-fade-in"
+          className="fixed inset-0 z-[70] bg-black/60 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4 animate-fade-in"
           onClick={() => setShowIOSInstructions(false)}
         >
           <div
