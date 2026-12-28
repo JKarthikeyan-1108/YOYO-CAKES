@@ -1,12 +1,16 @@
 import { useState, useEffect } from 'react';
 import { useParams, Link, useNavigate } from 'react-router-dom';
 import { CheckCircle, Truck, ChefHat, PackageCheck, AlertCircle, Phone, ArrowLeft, Printer, MapPin, ExternalLink, Store, RotateCw, MessageCircle } from 'lucide-react';
-import { getOrderById, type Order, type OrderStatus } from '@/lib/orders';
+import { getOrderById, buildShopWhatsAppOrderUrl, type Order, type OrderStatus } from '@/lib/orders';
 import { formatPrice } from '@/data/products';
 import { useCartStore } from '@/stores/cartStore';
+import { useAuthStore } from '@/stores/authStore';
+import { useLanguageStore } from '@/stores/languageStore';
+import { getTranslations } from '@/i18n/translations';
 import { triggerHaptic } from '@/services/mobileService';
 import toast from 'react-hot-toast';
 import SwiggyLiveDeliveryMap from '@/components/delivery/SwiggyLiveDeliveryMap';
+import { MAP_LINK, SHOP_NAME, SHOP_ADDRESS } from '@/config/addresses';
 
 const STATUS_STEPS: { key: OrderStatus; label: string; desc: string }[] = [
   { key: 'placed', label: 'Order Placed', desc: 'Received & logged' },
@@ -21,6 +25,9 @@ export default function OrderConfirmationPage() {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
   const addItem = useCartStore((s) => s.addItem);
+  const { user, isAdmin } = useAuthStore();
+  const language = useLanguageStore((s) => s.language);
+  const t = getTranslations(language);
   const [order, setOrder] = useState<Order | null>(null);
   const [loading, setLoading] = useState(true);
 
@@ -47,6 +54,7 @@ export default function OrderConfirmationPage() {
         item.quantity,
         {
           customMessage: item.customMessage,
+          cakeMessages: item.cakeMessages,
           includeCandles: item.includeCandles,
         }
       );
@@ -55,23 +63,28 @@ export default function OrderConfirmationPage() {
     navigate('/cart');
   };
 
-  const handleShareWhatsApp = () => {
-    if (!order) return;
-    triggerHaptic('medium');
-    const trackingUrl = `${window.location.origin}/track/${order.id}`;
-    const text = `🍰 *YOYO CAKES Order #${order.id}*\nStatus: ${order.orderStatus.replace('_', ' ').toUpperCase()}\nTotal: ₹${order.total}\n\nView Kitchen Order Status:\n${trackingUrl}`;
-    window.open(`https://api.whatsapp.com/send?text=${encodeURIComponent(text)}`, '_blank');
-  };
-
   useEffect(() => {
     async function load() {
-      if (!id) return;
+      if (!id) {
+        setLoading(false);
+        return;
+      }
       const found = await getOrderById(id);
-      setOrder(found || null);
+      if (
+        found &&
+        (isAdmin ||
+          (user &&
+            (found.userId === user.uid ||
+              (user.phoneNumber && found.verifiedPhone === user.phoneNumber))))
+      ) {
+        setOrder(found);
+      } else {
+        setOrder(null);
+      }
       setLoading(false);
     }
     load();
-  }, [id]);
+  }, [id, user, isAdmin]);
 
   if (loading) {
     return (
@@ -117,9 +130,9 @@ export default function OrderConfirmationPage() {
             <div className="w-16 h-16 rounded-full bg-white/10 flex items-center justify-center mx-auto mb-4">
               <CheckCircle size={36} className="text-[#A3E635]" />
             </div>
-            <h1 className="font-heading text-2xl sm:text-3xl font-bold text-white mb-2">Order Status & Tracking</h1>
+            <h1 className="font-heading text-2xl sm:text-3xl font-bold text-white mb-2">{t.confirmTrackingHeading}</h1>
             <p className="text-white/80 text-sm">
-              Order ID: <span className="font-mono font-bold text-white">{order.id}</span>
+              {t.confirmOrderNumberLabel} <span className="font-mono font-bold text-white">{order.id}</span>
             </p>
             <p className="text-white/60 text-xs mt-1">
               Placed on {new Date(order.createdAt).toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' })}
@@ -238,17 +251,37 @@ export default function OrderConfirmationPage() {
                     </div>
                   ) : (
                     <div className="pt-2 border-t border-[var(--color-brand-primary-light)]/20 space-y-1">
-                      <span className="text-[var(--color-brand-muted)] block text-xs">Pickup Counter / Hub:</span>
+                      <span className="text-[var(--color-brand-muted)] block text-xs">Pickup Shop:</span>
                       <p className="text-sm font-semibold text-[var(--color-brand-chocolate)] flex items-center gap-1.5">
                         <Store size={15} className="text-[var(--color-brand-primary-dark)]" />
-                        {order.pickupLocation?.name || 'YOYO CAKES Central Kitchen Counter'}
+                        {order.pickupLocation?.name || SHOP_NAME}
                       </p>
                       <p className="text-xs text-[var(--color-brand-muted)]">
-                        {order.pickupLocation?.address || 'Plot 14, 2nd Avenue, Anna Nagar East, Chennai'}
+                        {order.pickupLocation?.address || SHOP_ADDRESS}
                       </p>
                       <p className="text-xs text-[#007600] font-semibold mt-1">
                         ✓ Fresh batch ready for counter collection upon order confirmation.
                       </p>
+                      <div className="pt-2 space-y-1 text-xs text-[var(--color-brand-chocolate)]">
+                        <p>
+                          <span className="text-[var(--color-brand-muted)]">{t.confirmPickupDateLabel} </span>
+                          <strong>{order.scheduledDate || 'Today'}</strong>
+                        </p>
+                        <p>
+                          <span className="text-[var(--color-brand-muted)]">{t.confirmPickupSlotLabel} </span>
+                          <strong>{order.deliverySlot || 'Selected Pickup Slot'}</strong>
+                        </p>
+                      </div>
+                      <div className="pt-2">
+                        <a
+                          href={MAP_LINK}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="inline-flex items-center gap-1.5 text-xs font-bold text-[var(--color-brand-primary-dark)] hover:underline"
+                        >
+                          <ExternalLink size={13} /> {t.confirmGetDirections}
+                        </a>
+                      </div>
                     </div>
                   )}
                 </div>
@@ -285,12 +318,12 @@ export default function OrderConfirmationPage() {
                     </div>
                     {order.discount > 0 && (
                       <div className="flex justify-between text-xs text-[var(--color-brand-success)]">
-                        <span>Discount</span>
+                        <span>Discount{order.couponCode ? ` (${order.couponCode})` : ''}</span>
                         <span>-{formatPrice(order.discount)}</span>
                       </div>
                     )}
                     <div className="flex justify-between font-bold text-base text-[var(--color-brand-primary-dark)] pt-1">
-                      <span>Total Paid</span>
+                      <span>{t.confirmTotalLabel}</span>
                       <span>{formatPrice(order.total)}</span>
                     </div>
                   </div>
@@ -327,14 +360,26 @@ export default function OrderConfirmationPage() {
                       <div>
                         <h4 className="font-semibold text-sm text-[var(--color-brand-chocolate)]">{item.name}</h4>
                         <p className="text-xs text-[var(--color-brand-muted)]">{item.category} • Qty: {item.quantity}</p>
-                        {item.customMessage && (
-                          <p className="text-xs text-[var(--color-brand-primary-dark)] italic mt-0.5">
-                            Cake Message: "{item.customMessage}"
-                          </p>
+                        {item.cakeMessages && item.cakeMessages.filter((m) => m.trim()).length > 0 ? (
+                          <div className="text-xs text-[var(--color-brand-primary-dark)] italic mt-0.5 space-y-0.5">
+                            {item.cakeMessages.map((m, idx) =>
+                              m.trim() ? (
+                                <p key={idx}>
+                                  {t.cakeUnitLabel} #{idx + 1}: "{m}"
+                                </p>
+                              ) : null
+                            )}
+                          </div>
+                        ) : (
+                          item.customMessage && (
+                            <p className="text-xs text-[var(--color-brand-primary-dark)] italic mt-0.5">
+                              {t.cakeUnitLabel}: "{item.customMessage}"
+                            </p>
+                          )
                         )}
                         {item.includeCandles && (
                           <p className="text-[11px] text-[var(--color-brand-success)] font-medium mt-0.5">
-                            ✓ Complimentary knife & candles included
+                            ✓ Complimentary knife &amp; candles included
                           </p>
                         )}
                       </div>
@@ -350,28 +395,34 @@ export default function OrderConfirmationPage() {
               </div>
             </div>
 
-            {/* Quick Action Toolbar: Track Fullscreen, Share on WhatsApp & Reorder */}
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-              <Link
-                to={`/track/${order.id}`}
-                className="py-3 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs sm:text-sm shadow-xs transition-all flex items-center justify-center gap-2"
-              >
-                <Truck size={16} /> Track on Fullscreen Map 🛵
-              </Link>
-              <button
-                type="button"
-                onClick={handleShareWhatsApp}
-                className="py-3 px-4 rounded-xl bg-[#25D366] hover:bg-[#1EBE5D] text-white font-bold text-xs sm:text-sm shadow-xs transition-all flex items-center justify-center gap-2 cursor-pointer"
-              >
-                <MessageCircle size={16} /> Share Order on WhatsApp
-              </button>
-              <button
-                type="button"
-                onClick={handleReorder}
-                className="py-3 px-4 rounded-xl bg-[var(--color-brand-primary-dark)] hover:bg-[var(--color-brand-chocolate)] text-white font-bold text-xs sm:text-sm shadow-xs transition-all flex items-center justify-center gap-2 cursor-pointer"
-              >
-                <RotateCw size={15} /> Reorder These Cakes
-              </button>
+            {/* Quick Action Toolbar: Track Fullscreen, Send Order on WhatsApp & Reorder */}
+            <div className="space-y-2">
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <Link
+                  to={`/track/${order.id}`}
+                  className="py-3 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs sm:text-sm shadow-xs transition-all flex items-center justify-center gap-2"
+                >
+                  <Truck size={16} /> Track on Fullscreen Map 🛵
+                </Link>
+                <a
+                  href={buildShopWhatsAppOrderUrl(order)}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="py-3 px-4 rounded-xl bg-[#25D366] hover:bg-[#1EBE5D] text-white font-bold text-xs sm:text-sm shadow-xs transition-all flex items-center justify-center gap-2"
+                >
+                  <MessageCircle size={16} /> {t.confirmSendWhatsappBtn}
+                </a>
+                <button
+                  type="button"
+                  onClick={handleReorder}
+                  className="py-3 px-4 rounded-xl bg-[var(--color-brand-primary-dark)] hover:bg-[var(--color-brand-chocolate)] text-white font-bold text-xs sm:text-sm shadow-xs transition-all flex items-center justify-center gap-2 cursor-pointer"
+                >
+                  <RotateCw size={15} /> {t.confirmReorder}
+                </button>
+              </div>
+              <p className="text-[11px] text-[var(--color-brand-muted)] text-center">
+                {t.confirmWhatsappManualNote}
+              </p>
             </div>
 
             {/* Support Actions */}

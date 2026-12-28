@@ -20,7 +20,7 @@ A complete, production-grade business e-commerce platform built for **YOYO CAKES
   - `+91 84288 55444`
   - `+91 63796 03744`
 - **Support Email**: `hello@yoyocakes.in`
-- **Fulfillment**: Fresh Kitchen Counter Pickup (Anna Nagar Central Kitchen, T. Nagar Hub, Coimbatore Counter)
+- **Fulfillment**: Fresh Shop Counter Pickup — YOYO CAKES, 13, Barathi AVENUE, Seryampalayam Main Road, Vellanaipatti, Sarkarsamakulam block, Coimbatore, Tamil Nadu – 641048 (`https://maps.app.goo.gl/gAakYiJ22cYd9QMZA`)
 - **Pickup Cost**: 100% Complimentary (₹0) across all slots
 
 ---

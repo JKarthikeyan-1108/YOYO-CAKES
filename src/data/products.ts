@@ -13,6 +13,38 @@ export interface Product {
   bestseller: boolean;
   ingredients: string;
   allergens: string;
+  weight?: string;
+  servings?: string;
+  isEggless?: boolean;
+}
+
+export interface ProductDietaryDetails {
+  weight: string | null;
+  servings: string | null;
+  eggStatus: 'eggless' | 'contains_egg' | 'contains_egg_in_allergens' | 'unspecified';
+  allergens: string | null;
+}
+
+/**
+ * Extracts dietary and portion metadata strictly from existing product data.
+ * Never guesses or infers eggless, weight, servings, or allergen claims.
+ */
+export function getProductDietaryDetails(product: Product): ProductDietaryDetails {
+  const allergens = product.allergens?.trim() || null;
+  let eggStatus: ProductDietaryDetails['eggStatus'] = 'unspecified';
+
+  if (typeof product.isEggless === 'boolean') {
+    eggStatus = product.isEggless ? 'eggless' : 'contains_egg';
+  } else if (allergens && /\beggs?\b/i.test(allergens)) {
+    eggStatus = 'contains_egg_in_allergens';
+  }
+
+  return {
+    weight: product.weight?.trim() || null,
+    servings: product.servings?.trim() || null,
+    eggStatus,
+    allergens,
+  };
 }
 
 export const CATEGORIES = [

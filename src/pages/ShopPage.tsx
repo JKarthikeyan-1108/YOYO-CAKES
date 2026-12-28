@@ -14,12 +14,16 @@ import {
 import ProductCard from '@/components/product/ProductCard';
 import { CATEGORIES } from '@/data/products';
 import { useProductStore } from '@/stores/productStore';
+import { useLanguageStore } from '@/stores/languageStore';
+import { CATEGORY_LABELS, getTranslations } from '@/i18n/translations';
 
 type SortOption = 'relevance' | 'price-asc' | 'price-desc' | 'name-asc';
 type PriceRangeOption = 'all' | 'under-100' | '100-150' | '151-200' | 'over-200';
 
 export default function ShopPage() {
   const { products, loading, error, fetchCatalog } = useProductStore();
+  const language = useLanguageStore((s) => s.language);
+  const t = getTranslations(language);
   const [searchParams, setSearchParams] = useSearchParams();
   const initialCategory = searchParams.get('category') || '';
   const initialSearch = searchParams.get('search') || '';
@@ -122,7 +126,7 @@ export default function ShopPage() {
       {/* Category Filter */}
       <div>
         <h3 className="font-heading font-extrabold text-sm text-[var(--color-brand-chocolate)] mb-3">
-          Category
+          {t.menuCategoryHeading}
         </h3>
         <div className="space-y-1.5 text-xs">
           <button
@@ -133,7 +137,7 @@ export default function ShopPage() {
                 : 'text-[var(--color-brand-chocolate)] hover:bg-[var(--color-brand-surface-elevated)]'
             }`}
           >
-            <span>All Categories</span>
+            <span>{t.menuAllCategories}</span>
             <span className="text-[var(--color-brand-muted)] font-mono text-[11px]">{products.length}</span>
           </button>
           {CATEGORIES.map((cat) => {
@@ -149,7 +153,7 @@ export default function ShopPage() {
                     : 'text-[var(--color-brand-chocolate)] hover:bg-[var(--color-brand-surface-elevated)]'
                 }`}
               >
-                <span>{cat.name}</span>
+                <span>{CATEGORY_LABELS[cat.slug]?.[language] || cat.name}</span>
                 <span className="text-[var(--color-brand-muted)] font-mono text-[11px]">{count}</span>
               </button>
             );
@@ -160,7 +164,7 @@ export default function ShopPage() {
       {/* Price Range Filter */}
       <div className="pt-4 border-t border-[var(--color-brand-border)]">
         <h3 className="font-heading font-extrabold text-sm text-[var(--color-brand-chocolate)] mb-3">
-          Price Range
+          {t.menuPriceRange}
         </h3>
         <div className="space-y-2 text-xs text-[var(--color-brand-chocolate)]">
           {[
@@ -193,7 +197,7 @@ export default function ShopPage() {
       {/* Highlights Checkbox */}
       <div className="pt-4 border-t border-[var(--color-brand-border)]">
         <h3 className="font-heading font-extrabold text-sm text-[var(--color-brand-chocolate)] mb-3">
-          Highlights
+          {t.menuHighlights}
         </h3>
         <label className="flex items-center gap-2 text-xs text-[var(--color-brand-chocolate)] cursor-pointer select-none">
           <input
@@ -203,7 +207,7 @@ export default function ShopPage() {
             className="rounded text-[var(--color-brand-primary-dark)] focus:ring-[var(--color-brand-primary)]"
           />
           <span className="font-semibold flex items-center gap-1.5">
-            <Sparkles size={14} className="text-amber-500" /> Bestsellers Only
+            <Sparkles size={14} className="text-amber-500" /> {t.menuBestsellersOnly}
           </span>
         </label>
       </div>
@@ -224,13 +228,15 @@ export default function ShopPage() {
       <div className="bg-[var(--color-brand-surface)] border-b border-[var(--color-brand-border)] py-3.5 sm:py-4">
         <div className="container-main px-4">
           <div className="flex items-center gap-1.5 text-xs text-[var(--color-brand-muted)] mb-2">
-            <Link to="/" className="hover:text-[var(--color-brand-primary)]">Home</Link>
+            <Link to="/" className="hover:text-[var(--color-brand-primary)]">{t.navHome}</Link>
             <ChevronRight size={12} />
-            <Link to="/shop" className="hover:text-[var(--color-brand-primary)]">Fresh Bakery Menu</Link>
+            <Link to="/shop" className="hover:text-[var(--color-brand-primary)]">{t.menuBreadcrumbShop}</Link>
             {activeCategory && (
               <>
                 <ChevronRight size={12} />
-                <span className="font-bold text-[var(--color-brand-chocolate)]">{activeCategory.name}</span>
+                <span className="font-bold text-[var(--color-brand-chocolate)]">
+                  {CATEGORY_LABELS[activeCategory.slug]?.[language] || activeCategory.name}
+                </span>
               </>
             )}
           </div>
@@ -238,16 +244,18 @@ export default function ShopPage() {
           <div className="flex flex-col sm:flex-row items-baseline justify-between gap-2">
             <div>
               <h1 className="font-heading text-2xl sm:text-3xl font-extrabold text-[var(--color-brand-chocolate)]">
-                {activeCategory ? activeCategory.name : 'All Handcrafted Cakes & Desserts'}
+                {activeCategory
+                  ? CATEGORY_LABELS[activeCategory.slug]?.[language] || activeCategory.name
+                  : t.menuTitle}
               </h1>
               <p className="text-xs text-[var(--color-brand-muted)] mt-0.5">
-                {activeCategory
+                {activeCategory && language === 'en'
                   ? activeCategory.description
-                  : 'Artisanal collection of 27 fresh celebration treats baked daily in our patisserie kitchens.'}
+                  : t.menuSubtitle}
               </p>
             </div>
             <div className="text-xs text-[var(--color-brand-muted)]">
-              Showing <span className="font-bold text-[var(--color-brand-chocolate)]">{filteredProducts.length}</span> results
+              {t.menuShowingResults}: <span className="font-bold text-[var(--color-brand-chocolate)]">{filteredProducts.length}</span>
             </div>
           </div>
         </div>
@@ -265,7 +273,7 @@ export default function ShopPage() {
                   : 'bg-[var(--color-brand-surface)] text-[var(--color-brand-chocolate)] border border-[var(--color-brand-border)] hover:border-[var(--color-brand-primary)]'
               }`}
             >
-              All ({products.length})
+              {t.menuAllCategories} ({products.length})
             </button>
             {CATEGORIES.map((cat) => {
               const count = products.filter((p) => p.categorySlug === cat.slug).length;
@@ -280,7 +288,7 @@ export default function ShopPage() {
                       : 'bg-[var(--color-brand-surface)] text-[var(--color-brand-chocolate)] border border-[var(--color-brand-border)] hover:border-[var(--color-brand-primary)]'
                   }`}
                 >
-                  {cat.name} ({count})
+                  {CATEGORY_LABELS[cat.slug]?.[language] || cat.name} ({count})
                 </button>
               );
             })}
@@ -299,7 +307,7 @@ export default function ShopPage() {
                 type="text"
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
-                placeholder="Search cakes, brownies, tiramisu..."
+                placeholder={t.navSearchPlaceholder}
                 className="w-full pl-9 pr-8 py-2 text-xs border border-[var(--color-brand-border)] bg-[var(--color-brand-surface-elevated)] text-[var(--color-brand-chocolate)] rounded-lg outline-none focus:border-[var(--color-brand-primary)]"
                 aria-label="Search products by name"
               />

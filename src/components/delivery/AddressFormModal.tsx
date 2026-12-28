@@ -3,6 +3,7 @@ import { X, MapPin, Save, User, Home, FileText } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { useAuthStore } from '@/stores/authStore';
 import { useLocationStore } from '@/stores/locationStore';
+import { SHOP_LOCATION } from '@/config/addresses';
 import { 
   saveAddressToFirestore, 
   type SavedAddress 
@@ -30,12 +31,12 @@ export default function AddressFormModal({
   const [addressLine1, setAddressLine1] = useState('');
   const [addressLine2, setAddressLine2] = useState('');
   const [locality, setLocality] = useState('');
-  const [city, setCity] = useState(currentLocation?.city || 'Chennai');
+  const [city, setCity] = useState(currentLocation?.city || '');
   const [state, setState] = useState('Tamil Nadu');
-  const [postalCode, setPostalCode] = useState(currentLocation?.pincode || '600001');
+  const [postalCode, setPostalCode] = useState(currentLocation?.pincode === 'SHOP' ? '' : (currentLocation?.pincode || ''));
   const [deliveryInstructions, setDeliveryInstructions] = useState('');
-  const [latitude, setLatitude] = useState<number>(currentLocation?.latitude ?? 13.085);
-  const [longitude, setLongitude] = useState<number>(currentLocation?.longitude ?? 80.2101);
+  const [latitude, setLatitude] = useState<number>(currentLocation?.latitude ?? SHOP_LOCATION.lat);
+  const [longitude, setLongitude] = useState<number>(currentLocation?.longitude ?? SHOP_LOCATION.lng);
   const [isDefault, setIsDefault] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
 
@@ -49,12 +50,12 @@ export default function AddressFormModal({
         setAddressLine1(editingAddress.addressLine1 || editingAddress.addressLine || '');
         setAddressLine2(editingAddress.addressLine2 || '');
         setLocality(editingAddress.locality || '');
-        setCity(editingAddress.city || 'Chennai');
+        setCity(editingAddress.city || '');
         setState(editingAddress.state || 'Tamil Nadu');
-        setPostalCode(editingAddress.postalCode || editingAddress.pincode || '600001');
+        setPostalCode(editingAddress.postalCode || editingAddress.pincode || '');
         setDeliveryInstructions(editingAddress.deliveryInstructions || '');
-        setLatitude(typeof editingAddress.latitude === 'number' ? editingAddress.latitude : 13.085);
-        setLongitude(typeof editingAddress.longitude === 'number' ? editingAddress.longitude : 80.2101);
+        setLatitude(typeof editingAddress.latitude === 'number' ? editingAddress.latitude : SHOP_LOCATION.lat);
+        setLongitude(typeof editingAddress.longitude === 'number' ? editingAddress.longitude : SHOP_LOCATION.lng);
         setIsDefault(Boolean(editingAddress.isDefault));
       } else {
         setRecipientName(user?.displayName || '');
@@ -62,12 +63,12 @@ export default function AddressFormModal({
         setAddressLine1('');
         setAddressLine2('');
         setLocality(currentLocation?.area || '');
-        setCity(currentLocation?.city || 'Chennai');
+        setCity(currentLocation?.city || '');
         setState('Tamil Nadu');
-        setPostalCode(currentLocation?.pincode || '600001');
+        setPostalCode(currentLocation?.pincode === 'SHOP' ? '' : (currentLocation?.pincode || ''));
         setDeliveryInstructions('');
-        setLatitude(currentLocation?.latitude ?? 13.085);
-        setLongitude(currentLocation?.longitude ?? 80.2101);
+        setLatitude(currentLocation?.latitude ?? SHOP_LOCATION.lat);
+        setLongitude(currentLocation?.longitude ?? SHOP_LOCATION.lng);
         setIsDefault(false);
       }
     }, 10);
@@ -280,7 +281,7 @@ export default function AddressFormModal({
                   required
                   value={locality}
                   onChange={(e) => setLocality(e.target.value)}
-                  placeholder="e.g. Anna Nagar East / T. Nagar"
+                  placeholder="e.g. Vellanaipatti / Sarkarsamakulam"
                   className="w-full px-3 py-2.5 rounded-xl border border-[var(--color-brand-border)] bg-[var(--color-brand-surface-elevated)] text-[var(--color-brand-chocolate)] focus:border-[var(--color-brand-primary-dark)] text-xs sm:text-sm outline-none"
                 />
               </div>
@@ -295,7 +296,7 @@ export default function AddressFormModal({
                   maxLength={6}
                   value={postalCode}
                   onChange={(e) => setPostalCode(e.target.value)}
-                  placeholder="600040"
+                  placeholder="641048"
                   className="w-full px-3 py-2.5 rounded-xl border border-[var(--color-brand-border)] bg-[var(--color-brand-surface-elevated)] text-[var(--color-brand-chocolate)] focus:border-[var(--color-brand-primary-dark)] text-xs sm:text-sm outline-none font-mono"
                 />
               </div>

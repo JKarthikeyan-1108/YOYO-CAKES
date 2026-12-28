@@ -8,9 +8,11 @@ import {
   AlertCircle, 
   Loader2, 
   Store,
-  CheckCircle2
+  CheckCircle2,
+  ExternalLink,
 } from 'lucide-react';
-import { API_BASE_URL, FALLBACK_DELIVERY_SETTINGS, estimateRoadDistanceKm } from '@/services/deliveryService';
+import { API_BASE_URL, FALLBACK_DELIVERY_SETTINGS, calculateHaversineDistanceKm } from '@/services/deliveryService';
+import { SHOP_LOCATION, MAP_LINK, SHOP_CITY, SHOP_STATE, SHOP_PINCODE, SHOP_NAME } from '@/config/addresses';
 
 export interface LocationCoordinates {
   latitude: number;
@@ -42,7 +44,7 @@ export type GeolocationStatus =
   | 'unsupported';
 
 export default function InteractiveGoogleMap({
-  initialCoords = { latitude: 13.085, longitude: 80.2101 },
+  initialCoords = { latitude: SHOP_LOCATION.lat, longitude: SHOP_LOCATION.lng },
   onLocationSelected,
   maxRadiusKm = FALLBACK_DELIVERY_SETTINGS.maxRadiusKm,
   storeLocation = {
@@ -72,12 +74,14 @@ export default function InteractiveGoogleMap({
   const [formattedAddress, setFormattedAddress] = useState<string>('');
   const [searchQuery, setSearchQuery] = useState('');
 
-  // Derive road distance directly during render
-  const distanceFromStore = estimateRoadDistanceKm(
-    storeLocation.latitude,
-    storeLocation.longitude,
-    currentCoords.lat,
-    currentCoords.lng
+  // Derive Haversine straight-line distance from the shop directly during render
+  const distanceFromStore = Number(
+    calculateHaversineDistanceKm(
+      storeLocation.latitude,
+      storeLocation.longitude,
+      currentCoords.lat,
+      currentCoords.lng
+    ).toFixed(2)
   );
 
   // Google Maps SDK references
@@ -125,10 +129,10 @@ export default function InteractiveGoogleMap({
               longitude: lng,
               formattedAddress: addressText,
               street,
-              locality: locality || city || 'Chennai',
-              city: city || 'Chennai',
-              state: state || 'Tamil Nadu',
-              postalCode: postalCode || '600001',
+              locality: locality || city || 'Vellanaipatti',
+              city: city || SHOP_CITY,
+              state: state || SHOP_STATE,
+              postalCode: postalCode || SHOP_PINCODE,
             });
             return;
           }
@@ -164,16 +168,16 @@ export default function InteractiveGoogleMap({
       }
 
       // Default fallback
-      const fallbackText = `Pin Location (${lat.toFixed(4)}, ${lng.toFixed(4)}), Chennai`;
+      const fallbackText = `Pin Location (${lat.toFixed(4)}, ${lng.toFixed(4)}), ${SHOP_CITY}`;
       setFormattedAddress(fallbackText);
       onLocationSelected({
         latitude: lat,
         longitude: lng,
         formattedAddress: fallbackText,
-        city: 'Chennai',
-        state: 'Tamil Nadu',
+        city: SHOP_CITY,
+        state: SHOP_STATE,
         locality: 'Selected Location',
-        postalCode: '600001',
+        postalCode: SHOP_PINCODE,
       });
     },
     [onLocationSelected]
@@ -328,10 +332,10 @@ export default function InteractiveGoogleMap({
                 longitude: lng,
                 formattedAddress: place.formatted_address,
                 street,
-                locality: locality || city || 'Chennai',
-                city: city || 'Chennai',
+                locality: locality || city || '',
+                city: city || '',
                 state: state || 'Tamil Nadu',
-                postalCode: postalCode || '600001',
+                postalCode: postalCode || '',
               });
             } else {
               performReverseGeocode(lat, lng);
@@ -526,7 +530,7 @@ export default function InteractiveGoogleMap({
             {/* Bakery Kitchen Icon (Center Offset) */}
             <div className="absolute top-1/4 left-1/3 flex items-center gap-1 bg-[#4A2411] text-amber-100 px-2.5 py-1 rounded-full text-[11px] font-bold shadow-md z-10">
               <Store size={13} className="text-amber-400" />
-              <span>YOYO CAKES Kitchen</span>
+              <span>{SHOP_NAME} Shop ({storeLocation.latitude.toFixed(4)}, {storeLocation.longitude.toFixed(4)})</span>
             </div>
 
             {/* Draggable Simulated Delivery Pin */}
@@ -560,12 +564,12 @@ export default function InteractiveGoogleMap({
             {isServiceable ? (
               <>
                 <CheckCircle2 size={13} className="text-emerald-300" />
-                <span>Serviceable ({distanceFromStore} km)</span>
+                <span>Serviceable ({distanceFromStore} km straight-line distance)</span>
               </>
             ) : (
               <>
                 <AlertCircle size={13} className="text-rose-300" />
-                <span>Outside Area ({distanceFromStore} km)</span>
+                <span>Outside Area ({distanceFromStore} km straight-line distance)</span>
               </>
             )}
           </div>
@@ -573,14 +577,24 @@ export default function InteractiveGoogleMap({
       </div>
 
       {/* Selected Coordinates & Formatted Address Readout Card */}
-      <div className="p-3.5 rounded-2xl bg-white border border-gray-200/90 shadow-xs space-y-1.5">
-        <div className="flex items-center justify-between">
+      <div className="p-3.5 rounded-2xl bg-white border border-gray-200/90 shadow-xs space-y-2">
+        <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-1.5 text-xs font-bold text-[var(--color-brand-chocolate)]">
             <Navigation size={14} className="text-[var(--color-brand-primary-dark)]" />
-            <span>Pinpoint Location</span>
+            <span>Pinpoint Location • {distanceFromStore} km straight-line distance</span>
           </div>
-          <div className="font-mono text-[11px] text-gray-500 bg-gray-100 px-2 py-0.5 rounded-md font-semibold">
-            {currentCoords.lat.toFixed(5)}° N, {currentCoords.lng.toFixed(5)}° E
+          <div className="flex items-center gap-2">
+            <div className="font-mono text-[11px] text-gray-500 bg-gray-100 px-2 py-0.5 rounded-md font-semibold">
+              {currentCoords.lat.toFixed(5)}° N, {currentCoords.lng.toFixed(5)}° E
+            </div>
+            <a
+              href={MAP_LINK}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-1 text-[11px] font-bold text-[var(--color-brand-primary-dark)] hover:underline"
+            >
+              <ExternalLink size={12} /> Get directions
+            </a>
           </div>
         </div>
 
@@ -590,7 +604,7 @@ export default function InteractiveGoogleMap({
 
         {!isServiceable && (
           <p className="text-[11px] text-amber-700 font-semibold pt-1 border-t border-amber-100">
-            📍 Location is {distanceFromStore} km from our central kitchen counter. Fresh orders are available for direct kitchen pickup.
+            📍 Location is {distanceFromStore} km (straight-line distance) from our central kitchen counter. Fresh orders are available for direct kitchen pickup.
           </p>
         )}
       </div>

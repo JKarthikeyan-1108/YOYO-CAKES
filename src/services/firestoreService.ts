@@ -18,6 +18,22 @@ import { db, rtdb, storage, isFirebaseConfigured } from '@/firebase';
 import { ref, uploadBytes, uploadBytesResumable, getDownloadURL } from 'firebase/storage';
 import type { Product } from '@/data/products';
 import { PRODUCTS, CATEGORIES } from '@/data/products';
+import {
+  PROMO_OFFERS,
+  evaluatePromoOffer,
+  getSeedCouponDocuments,
+  type PromoOffer,
+  type PromoValidationResult,
+} from '@/config/offers';
+import {
+  SHOP_LOCATION,
+  SHOP_NAME,
+  SHOP_ADDRESS,
+  SHOP_CITY,
+  SHOP_STATE,
+  SHOP_PINCODE,
+  MAP_LINK,
+} from '@/config/addresses';
 
 export const COLLECTIONS = {
   USERS: 'users',
@@ -114,7 +130,8 @@ export interface WishlistDocument {
 export interface OrderDocument {
   id: string;
   orderNumber: string;
-  userId?: string; // Optional for guest checkouts
+  userId?: string;
+  verifiedPhone?: string;
   customer: {
     name: string;
     email: string;
@@ -132,6 +149,9 @@ export interface OrderDocument {
     quantity: number;
     category: string;
     image?: string;
+    customMessage?: string;
+    cakeMessages?: string[];
+    includeCandles?: boolean;
   }[];
   subtotal: number;
   subtotalPaise: number;
@@ -139,6 +159,7 @@ export interface OrderDocument {
   deliveryFeePaise: number;
   discount: number;
   discountPaise: number;
+  couponCode?: string;
   total: number;
   totalPaise: number;
   fulfillment: 'delivery' | 'pickup';
@@ -168,9 +189,12 @@ export interface PaymentDocument {
 export interface CouponDocument {
   id: string;
   code: string;
+  label?: string;
   discountPercentage: number;
-  maxDiscount?: number;
+  maxDiscount?: number | null;
   minOrderAmount?: number;
+  startDate?: string;
+  endDate?: string;
   active: boolean;
   expiresAt?: string;
 }
@@ -253,11 +277,11 @@ export async function getUserAddressesFromFirestore(userId: string): Promise<Sav
         addressLine1: data.addressLine1 || data.addressLine || '',
         addressLine2: data.addressLine2 || '',
         locality: data.locality || '',
-        city: data.city || 'Chennai',
-        state: data.state || 'Tamil Nadu',
-        postalCode: data.postalCode || data.pincode || '600001',
-        latitude: typeof data.latitude === 'number' ? data.latitude : 13.085,
-        longitude: typeof data.longitude === 'number' ? data.longitude : 80.2101,
+        city: data.city || SHOP_CITY,
+        state: data.state || SHOP_STATE,
+        postalCode: data.postalCode || data.pincode || SHOP_PINCODE,
+        latitude: typeof data.latitude === 'number' ? data.latitude : SHOP_LOCATION.lat,
+        longitude: typeof data.longitude === 'number' ? data.longitude : SHOP_LOCATION.lng,
         deliveryInstructions: data.deliveryInstructions || '',
         isDefault: Boolean(data.isDefault),
         createdAt: data.createdAt,
@@ -275,7 +299,8 @@ export async function getUserAddressesFromFirestore(userId: string): Promise<Sav
 }
 
 export async function saveAddressToFirestore(address: SavedAddress): Promise<void> {
-  if (!db) return;
+  const firestoreDb = db;
+  if (!firestoreDb) return;
   try {
     const docData: Record<string, any> = {
       userId: address.userId,
@@ -284,9 +309,9 @@ export async function saveAddressToFirestore(address: SavedAddress): Promise<voi
       addressLine1: address.addressLine1 || address.addressLine || '',
       addressLine2: address.addressLine2 || '',
       locality: address.locality || '',
-      city: address.city || 'Chennai',
-      state: address.state || 'Tamil Nadu',
-      postalCode: address.postalCode || address.pincode || '600001',
+      city: address.city || SHOP_CITY,
+      state: address.state || SHOP_STATE,
+      postalCode: address.postalCode || address.pincode || SHOP_PINCODE,
       latitude: address.latitude,
       longitude: address.longitude,
       deliveryInstructions: address.deliveryInstructions || '',
@@ -303,31 +328,32 @@ export async function saveAddressToFirestore(address: SavedAddress): Promise<voi
     // If this address is set as default, unset other addresses for this user
     if (address.isDefault) {
       const existing = await getUserAddressesFromFirestore(address.userId);
-      const batch = writeBatch(db);
+      const batch = writeBatch(firestoreDb);
       existing.forEach((addr) => {
         if (addr.id !== address.id && addr.isDefault) {
-          batch.update(doc(db, 'addresses', addr.id), { isDefault: false });
+          batch.update(doc(firestoreDb, 'addresses', addr.id), { isDefault: false });
         }
       });
-      batch.set(doc(db, 'addresses', address.id), docData, { merge: true });
+      batch.set(doc(firestoreDb, 'addresses', address.id), docData, { merge: true });
       await batch.commit();
       return;
     }
 
-    await setDoc(doc(db, 'addresses', address.id), docData, { merge: true });
+    await setDoc(doc(firestoreDb, 'addresses', address.id), docData, { merge: true });
   } catch (err) {
     console.warn('Error saving address to Firestore:', err);
   }
 }
 
 export async function setDefaultAddressInFirestore(userId: string, addressId: string): Promise<void> {
-  if (!db) return;
+  const firestoreDb = db;
+  if (!firestoreDb) return;
   try {
     const existing = await getUserAddressesFromFirestore(userId);
-    const batch = writeBatch(db);
+    const batch = writeBatch(firestoreDb);
     existing.forEach((addr) => {
       const isTarget = addr.id === addressId;
-      batch.update(doc(db, 'addresses', addr.id), { isDefault: isTarget });
+      batch.update(doc(firestoreDb, 'addresses', addr.id), { isDefault: isTarget });
     });
     await batch.commit();
   } catch (err) {
@@ -497,54 +523,45 @@ export async function getOrderStatusHistory(orderId: string): Promise<OrderStatu
 }
 
 // --- COUPONS ---
-export async function validateCouponInFirestore(code: string, currentTotal: number): Promise<{
-  valid: boolean;
-  discount: number;
-  message?: string;
-}> {
-  const normalized = code.trim().toUpperCase();
+export async function validateCouponInFirestore(
+  code: string,
+  currentTotal: number,
+  now: Date = new Date()
+): Promise<PromoValidationResult> {
+  const normalized = (code || '').trim().toUpperCase();
 
-  // Standard fallback promotional coupons for instant client response
-  if (normalized === 'YOYO10') {
-    const discount = Math.round(currentTotal * 0.1);
-    return { valid: true, discount, message: '10% discount applied successfully!' };
-  }
-  if (normalized === 'FIRST50') {
-    if (currentTotal < 300) {
-      return { valid: false, discount: 0, message: 'Minimum order amount of ₹300 required for FIRST50.' };
-    }
-    const discount = Math.min(50, currentTotal);
-    return { valid: true, discount, message: 'Flat ₹50 welcome discount applied!' };
-  }
-  if (normalized === 'SWEET20') {
-    if (currentTotal < 600) {
-      return { valid: false, discount: 0, message: 'Minimum order amount of ₹600 required for SWEET20.' };
-    }
-    const discount = Math.min(200, Math.round(currentTotal * 0.2));
-    return { valid: true, discount, message: '20% celebration discount applied!' };
+  // Reject empty or multi-code inputs immediately (one code per order)
+  if (!normalized || /[\s,;+]/.test(normalized)) {
+    return evaluatePromoOffer(undefined, currentTotal, now, normalized);
   }
 
-  if (isFirebaseConfigured && db) {
+  const configMatch = PROMO_OFFERS.find((o) => o.code.toUpperCase() === normalized);
+  let resolvedOffer: PromoOffer | undefined = configMatch;
+
+  // Query Firestore (without filtering out inactive docs) so inactive/expired/scheduled overrides return clear messages
+  if (isFirebaseConfigured && db && import.meta.env?.MODE !== 'test') {
     try {
-      const q = query(collection(db, 'coupons'), where('code', '==', normalized), where('active', '==', true));
+      const q = query(collection(db, 'coupons'), where('code', '==', normalized));
       const snap = await getDocs(q);
       if (!snap.empty) {
         const coupon = snap.docs[0].data() as CouponDocument;
-        if (coupon.minOrderAmount && currentTotal < coupon.minOrderAmount) {
-          return { valid: false, discount: 0, message: `Minimum order amount of ₹${coupon.minOrderAmount} required.` };
-        }
-        let discount = Math.round((currentTotal * coupon.discountPercentage) / 100);
-        if (coupon.maxDiscount && discount > coupon.maxDiscount) {
-          discount = coupon.maxDiscount;
-        }
-        return { valid: true, discount, message: `${coupon.discountPercentage}% discount applied!` };
+        resolvedOffer = {
+          code: (coupon.code || normalized).toUpperCase(),
+          label: coupon.label || configMatch?.label || normalized,
+          discountPercentage: coupon.discountPercentage ?? configMatch?.discountPercentage ?? 0,
+          maxDiscount: coupon.maxDiscount !== undefined ? coupon.maxDiscount : (configMatch?.maxDiscount ?? null),
+          minOrderAmount: coupon.minOrderAmount ?? configMatch?.minOrderAmount ?? 0,
+          startDate: coupon.startDate || configMatch?.startDate || '2025-01-01',
+          endDate: coupon.endDate || coupon.expiresAt || configMatch?.endDate || '2099-12-31',
+          active: typeof coupon.active === 'boolean' ? coupon.active : (configMatch?.active ?? false),
+        };
       }
     } catch (err) {
       console.warn('Error verifying coupon in Firestore:', err);
     }
   }
 
-  return { valid: false, discount: 0, message: 'Invalid or expired coupon code.' };
+  return evaluatePromoOffer(resolvedOffer, currentTotal, now, normalized);
 }
 
 // --- PRODUCTS SEED & INIT ---
@@ -571,15 +588,30 @@ export async function seedAllCollectionsToFirestore(): Promise<{ success: boolea
       }, { merge: true });
     }
 
-    // 3. Default Coupons (YOYO10)
-    batch.set(doc(db, 'coupons', 'coupon-yoyo10'), {
-      id: 'coupon-yoyo10',
-      code: 'YOYO10',
-      discountPercentage: 10,
-      active: true,
-      minOrderAmount: 200,
-      updatedAt: new Date().toISOString(),
-    }, { merge: true });
+    // 3. Seed Promo & Festive Offers from single config
+    const coupons = getSeedCouponDocuments();
+    for (const coupon of coupons) {
+      batch.set(doc(db, 'coupons', coupon.id), {
+        ...coupon,
+        updatedAt: new Date().toISOString(),
+      }, { merge: true });
+    }
+
+    // 4. Seed single-shop location & delivery settings
+    batch.set(
+      doc(db, 'businessSettings', 'delivery'),
+      {
+        storeName: SHOP_NAME,
+        storeAddress: SHOP_ADDRESS,
+        pickupAddress: SHOP_ADDRESS,
+        pincode: SHOP_PINCODE,
+        latitude: SHOP_LOCATION.lat,
+        longitude: SHOP_LOCATION.lng,
+        mapLink: MAP_LINK,
+        updatedAt: new Date().toISOString(),
+      },
+      { merge: true }
+    );
 
     await batch.commit();
     return { success: true, seededCount: PRODUCTS.length };

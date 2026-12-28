@@ -1,10 +1,35 @@
 import { auth } from '@/firebase';
+import { SHOP_LOCATION, SHOP_NAME, SHOP_ADDRESS, SHOP_PINCODE } from '@/config/addresses';
 
-export const API_BASE_URL = (
+const configuredApiBase = (
   import.meta.env.VITE_API_BASE_URL ||
   import.meta.env.VITE_API_URL ||
-  'https://yoyo-cakes.onrender.com'
-).replace(/\/$/, '');
+  ''
+)
+  .trim()
+  .replace(/\/$/, '');
+
+const isNativeCapacitorRuntime =
+  typeof window !== 'undefined' &&
+  (window.location.protocol === 'capacitor:' || window.location.protocol === 'file:');
+
+// On web/Vercel/Vite dev, default to same-origin `/api/*` so `vercel.json` & Vite proxy handle routing cleanly.
+export const API_BASE_URL =
+  configuredApiBase || (isNativeCapacitorRuntime ? 'https://yoyo-cakes-api.onrender.com' : '');
+
+async function fetchWithTimeout(
+  url: string,
+  init: RequestInit = {},
+  timeoutMs: number = 5000
+): Promise<Response> {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    return await fetch(url, { ...init, signal: controller.signal });
+  } finally {
+    clearTimeout(timer);
+  }
+}
 
 export interface DeliverySettings {
   storeName: string;
@@ -29,6 +54,7 @@ export interface ServiceabilityResponse {
   reason?: string;
   pickupAvailable: boolean;
   distanceKm: number;
+  distanceLabel?: 'straight-line distance';
   estimatedMinutes: number;
   deliveryFee: number;
   deliveryFeePaise: number;
@@ -43,10 +69,10 @@ export interface ServiceabilityResponse {
 }
 
 export const FALLBACK_DELIVERY_SETTINGS: DeliverySettings = {
-  storeName: 'YOYO CAKES Flagship Artisan Bakery',
-  storeAddress: 'Plot 14, 2nd Avenue, Anna Nagar East, Chennai, Tamil Nadu 600040',
-  latitude: 13.085,
-  longitude: 80.2101,
+  storeName: SHOP_NAME,
+  storeAddress: SHOP_ADDRESS,
+  latitude: SHOP_LOCATION.lat,
+  longitude: SHOP_LOCATION.lng,
   maxRadiusKm: 25,
   minOrderValue: 150,
   freeDeliveryThreshold: 500,
@@ -55,8 +81,8 @@ export const FALLBACK_DELIVERY_SETTINGS: DeliverySettings = {
   ratePerKmBeyondBase: 5,
   deliveryEnabled: true,
   pickupEnabled: true,
-  pickupAddress: 'YOYO CAKES Pickup Counter, Plot 14, 2nd Avenue, Anna Nagar East, Chennai',
-  pickupInstructions: 'Show your order confirmation screen or 4-digit order number at the pick-up counter.',
+  pickupAddress: SHOP_ADDRESS,
+  pickupInstructions: 'Show your order confirmation screen or order number at the YOYO CAKES pickup counter.',
 };
 
 /**
@@ -81,48 +107,49 @@ export function calculateHaversineDistanceKm(
   return R * c;
 }
 
-/**
- * Estimates driving road distance by applying standard urban road winding curvature (1.35x)
- */
-export function estimateRoadDistanceKm(
-  lat1: number,
-  lon1: number,
-  lat2: number,
-  lon2: number
-): number {
-  const straight = calculateHaversineDistanceKm(lat1, lon1, lat2, lon2);
-  return Number((straight * 1.35).toFixed(2));
+export function isAcceptedPincode(pincode?: string): boolean {
+  if (!pincode) return false;
+  return pincode.trim().replace(/\D/g, '') === SHOP_PINCODE;
 }
 
 /**
- * Client-side fallback serviceability calculation if backend is temporarily unreachable
+ * Client-side fallback serviceability calculation if backend is temporarily unreachable.
+ * Uses Haversine straight-line distance from the single configured shop location.
  */
 export function calculateLocalServiceability(
   lat: number,
   lng: number,
   subtotal: number = 0,
   fulfillment: 'delivery' | 'pickup' = 'delivery',
-  settings: DeliverySettings = FALLBACK_DELIVERY_SETTINGS
+  settings: DeliverySettings = FALLBACK_DELIVERY_SETTINGS,
+  pincode?: string
 ): ServiceabilityResponse {
+  const acceptedShopPin = isAcceptedPincode(pincode);
+  const effectiveLat = acceptedShopPin && (!lat || !lng) ? settings.latitude : lat;
+  const effectiveLng = acceptedShopPin && (!lat || !lng) ? settings.longitude : lng;
+  const hasCustomerCoords =
+    Number.isFinite(effectiveLat) && Number.isFinite(effectiveLng) && (effectiveLat !== 0 || effectiveLng !== 0);
+  const distanceKm = hasCustomerCoords
+    ? Number(calculateHaversineDistanceKm(settings.latitude, settings.longitude, effectiveLat, effectiveLng).toFixed(2))
+    : 0;
+
   if (fulfillment === 'pickup') {
-    const isCoimbatore = lat >= 10.8 && lat <= 11.3 && lng >= 76.7 && lng <= 77.3;
-    const pickupName = isCoimbatore ? 'YOYO CAKES Coimbatore Kitchen Counter' : settings.storeName;
-    const pickupAddr = isCoimbatore ? '72, DB Road, RS Puram, Coimbatore, Tamil Nadu 641002' : settings.pickupAddress;
     return {
       serviceable: settings.pickupEnabled,
       reason: settings.pickupEnabled ? undefined : 'Store pickup is temporarily unavailable.',
       pickupAvailable: settings.pickupEnabled,
-      distanceKm: 0,
+      distanceKm,
+      distanceLabel: 'straight-line distance',
       estimatedMinutes: 30,
       deliveryFee: 0,
       deliveryFeePaise: 0,
       freeDeliveryThreshold: settings.freeDeliveryThreshold,
       isFreeDelivery: true,
       storeLocation: {
-        name: pickupName,
-        address: pickupAddr,
-        latitude: isCoimbatore ? 11.0168 : settings.latitude,
-        longitude: isCoimbatore ? 76.9675 : settings.longitude,
+        name: settings.storeName,
+        address: settings.pickupAddress,
+        latitude: settings.latitude,
+        longitude: settings.longitude,
       },
     };
   }
@@ -133,6 +160,7 @@ export function calculateLocalServiceability(
       reason: 'Home delivery is temporarily paused for kitchen maintenance. Store pickup is available!',
       pickupAvailable: settings.pickupEnabled,
       distanceKm: 0,
+      distanceLabel: 'straight-line distance',
       estimatedMinutes: 0,
       deliveryFee: 0,
       deliveryFeePaise: 0,
@@ -147,14 +175,6 @@ export function calculateLocalServiceability(
     };
   }
 
-  // Support flagship bakery and regional dispatch kitchens (e.g. Coimbatore hub)
-  const isCoimbatore = lat >= 10.8 && lat <= 11.3 && lng >= 76.7 && lng <= 77.3;
-  const kitchenLat = isCoimbatore ? 11.0168 : settings.latitude;
-  const kitchenLng = isCoimbatore ? 76.9675 : settings.longitude;
-  const kitchenName = isCoimbatore ? 'YOYO CAKES Coimbatore Kitchen' : settings.storeName;
-  const kitchenAddress = isCoimbatore ? '72, DB Road, RS Puram, Coimbatore, Tamil Nadu 641002' : settings.storeAddress;
-
-  const distanceKm = estimateRoadDistanceKm(kitchenLat, kitchenLng, lat, lng);
   const estimatedMinutes = Math.round(25 + distanceKm * 2.5);
 
   if (settings.minOrderValue > 0 && subtotal > 0 && subtotal < settings.minOrderValue) {
@@ -163,36 +183,38 @@ export function calculateLocalServiceability(
       reason: `Minimum cart value of ₹${settings.minOrderValue} required for delivery. Your cart is ₹${subtotal}.`,
       pickupAvailable: settings.pickupEnabled,
       distanceKm,
+      distanceLabel: 'straight-line distance',
       estimatedMinutes,
       deliveryFee: settings.baseDeliveryFee,
       deliveryFeePaise: settings.baseDeliveryFee * 100,
       freeDeliveryThreshold: settings.freeDeliveryThreshold,
       isFreeDelivery: false,
       storeLocation: {
-        name: kitchenName,
-        address: kitchenAddress,
-        latitude: kitchenLat,
-        longitude: kitchenLng,
+        name: settings.storeName,
+        address: settings.storeAddress,
+        latitude: settings.latitude,
+        longitude: settings.longitude,
       },
     };
   }
 
-  if (distanceKm > settings.maxRadiusKm) {
+  if (!acceptedShopPin && distanceKm > settings.maxRadiusKm) {
     return {
       serviceable: false,
-      reason: `Your selected location is ${distanceKm} km away, which exceeds our ${settings.maxRadiusKm} km fresh cake delivery radius. You can opt for Store Pickup at our flagship kitchen!`,
+      reason: `Your selected location is ${distanceKm} km (straight-line distance) away, which exceeds our ${settings.maxRadiusKm} km fresh cake delivery radius. You can opt for Store Pickup at our flagship kitchen!`,
       pickupAvailable: settings.pickupEnabled,
       distanceKm,
+      distanceLabel: 'straight-line distance',
       estimatedMinutes,
       deliveryFee: 0,
       deliveryFeePaise: 0,
       freeDeliveryThreshold: settings.freeDeliveryThreshold,
       isFreeDelivery: false,
       storeLocation: {
-        name: kitchenName,
-        address: kitchenAddress,
-        latitude: kitchenLat,
-        longitude: kitchenLng,
+        name: settings.storeName,
+        address: settings.storeAddress,
+        latitude: settings.latitude,
+        longitude: settings.longitude,
       },
     };
   }
@@ -211,16 +233,17 @@ export function calculateLocalServiceability(
     serviceable: true,
     pickupAvailable: settings.pickupEnabled,
     distanceKm,
+    distanceLabel: 'straight-line distance',
     estimatedMinutes,
     deliveryFee: fee,
     deliveryFeePaise: fee * 100,
     freeDeliveryThreshold: settings.freeDeliveryThreshold,
     isFreeDelivery: isFree,
     storeLocation: {
-      name: kitchenName,
-      address: kitchenAddress,
-      latitude: kitchenLat,
-      longitude: kitchenLng,
+      name: settings.storeName,
+      address: settings.storeAddress,
+      latitude: settings.latitude,
+      longitude: settings.longitude,
     },
   };
 }
@@ -231,18 +254,19 @@ export function calculateLocalServiceability(
 export async function checkDeliveryServiceabilityApi(params: {
   latitude: number;
   longitude: number;
+  pincode?: string;
   subtotal?: number;
   fulfillment?: 'delivery' | 'pickup';
 }): Promise<ServiceabilityResponse> {
   try {
     let authHeader = '';
-    const currentUser = auth.currentUser;
-    if (currentUser) {
+    const currentUser = auth?.currentUser;
+    if (currentUser && typeof currentUser.getIdToken === 'function') {
       const token = await currentUser.getIdToken();
       authHeader = `Bearer ${token}`;
     }
 
-    const response = await fetch(`${API_BASE_URL}/api/delivery/check-serviceability`, {
+    const response = await fetchWithTimeout(`${API_BASE_URL}/api/delivery/check-serviceability`, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
@@ -251,6 +275,7 @@ export async function checkDeliveryServiceabilityApi(params: {
       body: JSON.stringify({
         latitude: params.latitude,
         longitude: params.longitude,
+        ...(params.pincode ? { pincode: params.pincode } : {}),
         subtotal: params.subtotal || 0,
         fulfillment: params.fulfillment || 'delivery',
       }),
@@ -268,7 +293,9 @@ export async function checkDeliveryServiceabilityApi(params: {
     params.latitude,
     params.longitude,
     params.subtotal || 0,
-    params.fulfillment || 'delivery'
+    params.fulfillment || 'delivery',
+    FALLBACK_DELIVERY_SETTINGS,
+    params.pincode
   );
 }
 
@@ -277,9 +304,22 @@ export async function checkDeliveryServiceabilityApi(params: {
  */
 export async function fetchDeliverySettings(): Promise<DeliverySettings> {
   try {
-    const response = await fetch(`${API_BASE_URL}/api/delivery/settings`);
+    const response = await fetchWithTimeout(`${API_BASE_URL}/api/delivery/settings`);
     if (response.ok) {
-      return await response.json();
+      const data = (await response.json()) as DeliverySettings;
+      const isLegacyHubCoord =
+        (data.latitude === 13.085 && data.longitude === 80.2101) ||
+        (data.latitude === 11.0168 && data.longitude === 76.9675);
+      const isLegacyAddress = /anna\s*nagar|t\.?\s*nagar|usman\s*road|rs\s*puram|chennai|600040|600017|641002/i.test(
+        `${data.storeAddress || ''} ${data.pickupAddress || ''}`
+      );
+      return {
+        ...data,
+        ...(isLegacyHubCoord ? { latitude: SHOP_LOCATION.lat, longitude: SHOP_LOCATION.lng } : {}),
+        ...(isLegacyAddress
+          ? { storeName: SHOP_NAME, storeAddress: SHOP_ADDRESS, pickupAddress: SHOP_ADDRESS }
+          : {}),
+      };
     }
   } catch (err) {
     console.warn('[DeliveryService] Failed fetching settings from backend, using fallback:', err);
@@ -293,25 +333,25 @@ export async function fetchDeliverySettings(): Promise<DeliverySettings> {
 export async function updateDeliverySettingsApi(
   settings: Partial<DeliverySettings>
 ): Promise<{ success: boolean; settings?: DeliverySettings; message?: string }> {
-  const currentUser = auth.currentUser;
+  const currentUser = auth?.currentUser;
   if (!currentUser) {
-    throw new Error('Authentication required to update delivery settings.');
+    throw new Error('Firebase Administrator authentication is required to sync settings to the backend.');
   }
 
   const token = await currentUser.getIdToken();
 
-  const response = await fetch(`${API_BASE_URL}/api/delivery/settings`, {
+  const response = await fetchWithTimeout(`${API_BASE_URL}/api/delivery/settings`, {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
       Authorization: `Bearer ${token}`,
     },
     body: JSON.stringify(settings),
-  });
+  }, 8000);
 
   if (!response.ok) {
     const errData = await response.json().catch(() => ({}));
-    throw new Error(errData.message || 'Failed to update delivery settings.');
+    throw new Error(errData.message || 'Backend API is unavailable. Please retry when Render service is online.');
   }
 
   return await response.json();

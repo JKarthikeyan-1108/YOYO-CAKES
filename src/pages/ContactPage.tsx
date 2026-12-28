@@ -1,6 +1,8 @@
 import { useState } from 'react';
-import { Phone, Mail, MapPin, Clock, MessageSquare, Send, CheckCircle, MessageCircle } from 'lucide-react';
+import { Phone, Mail, MapPin, Clock, MessageSquare, Send, CheckCircle, MessageCircle, ExternalLink } from 'lucide-react';
 import toast from 'react-hot-toast';
+import ShopLocationCard from '@/components/common/ShopLocationCard';
+import { SHOP_NAME, SHOP_ADDRESS, MAP_LINK } from '@/config/addresses';
 
 export default function ContactPage() {
   const [form, setForm] = useState({
@@ -101,13 +103,21 @@ export default function ContactPage() {
                     <MapPin size={18} />
                   </div>
                   <div>
-                    <span className="text-xs text-[var(--color-brand-muted)] block">Fresh Kitchen Counters</span>
+                    <span className="text-xs text-[var(--color-brand-muted)] block">{SHOP_NAME} Pickup Shop</span>
                     <p className="text-sm font-semibold text-[var(--color-brand-chocolate)]">
                       Fresh Kitchen Counter Collection (₹0 Complimentary)
                     </p>
-                    <p className="text-xs text-[var(--color-brand-muted)] mt-0.5">
-                      Direct pickup from our patisserie kitchens in Anna Nagar & T. Nagar, Chennai and RS Puram, Coimbatore.
+                    <p className="text-xs text-[var(--color-brand-muted)] mt-0.5 leading-relaxed">
+                      {SHOP_ADDRESS}
                     </p>
+                    <a
+                      href={MAP_LINK}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1 text-xs font-bold text-[var(--color-brand-primary-dark)] dark:text-[var(--color-brand-primary)] hover:underline mt-1.5"
+                    >
+                      <ExternalLink size={12} /> Get directions
+                    </a>
                   </div>
                 </div>
               </div>
@@ -244,6 +254,11 @@ export default function ContactPage() {
                 </form>
               )}
             </div>
+          </div>
+
+          {/* YOYO CAKES Shop Map, Directions & Straight-Line Distance */}
+          <div className="mt-10">
+            <ShopLocationCard />
           </div>
         </div>
       </div>

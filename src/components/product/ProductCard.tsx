@@ -3,9 +3,12 @@ import { Heart, Plus, Minus, Eye, X, Check } from 'lucide-react';
 import { useState, useEffect } from 'react';
 import toast from 'react-hot-toast';
 import type { Product } from '@/data/products';
-import { formatPrice } from '@/data/products';
+import { formatPrice, getProductDietaryDetails } from '@/data/products';
 import { useCartStore } from '@/stores/cartStore';
 import { useWishlistStore } from '@/stores/wishlistStore';
+import { useLanguageStore } from '@/stores/languageStore';
+import { CATEGORY_LABELS, getTranslations } from '@/i18n/translations';
+import { CakeMessagePreviewInput, CAKE_MESSAGE_MAX_LENGTH } from '@/components/cart/CakeMessageEditor';
 import { triggerHaptic } from '@/services/mobileService';
 
 interface ProductCardProps {
@@ -42,6 +45,9 @@ export default function ProductCard({ product, showQuickView = true }: ProductCa
   const removeItem = useCartStore((s) => s.removeItem);
   const toggleWishlist = useWishlistStore((s) => s.toggleItem);
   const isInWishlist = useWishlistStore((s) => s.isInWishlist(product.id));
+  const language = useLanguageStore((s) => s.language);
+  const t = getTranslations(language);
+  const dietary = getProductDietaryDetails(product);
 
   const quantity = cartItem?.quantity || 0;
 
@@ -156,18 +162,20 @@ export default function ProductCard({ product, showQuickView = true }: ProductCa
           <div className="p-3.5 sm:p-4">
             <div className="flex items-center justify-between text-[11px] text-[var(--color-brand-muted)] mb-1">
               <div className="flex items-center gap-1.5">
-                <div
-                  className="w-3 h-3 border border-emerald-600 dark:border-emerald-400 p-[1.5px] flex items-center justify-center rounded-[2px] flex-shrink-0"
-                  title="100% Eggless Pure Vegetarian"
-                >
-                  <div className="w-1.5 h-1.5 rounded-full bg-emerald-600 dark:bg-emerald-400" />
-                </div>
+                {product.isEggless === true && (
+                  <div
+                    className="w-3 h-3 border border-emerald-600 dark:border-emerald-400 p-[1.5px] flex items-center justify-center rounded-[2px] flex-shrink-0"
+                    title={t.productEggless}
+                  >
+                    <div className="w-1.5 h-1.5 rounded-full bg-emerald-600 dark:bg-emerald-400" />
+                  </div>
+                )}
                 <span className="uppercase tracking-wider font-semibold text-[var(--color-brand-muted)] truncate max-w-[90px] sm:max-w-none">
-                  {product.category}
+                  {CATEGORY_LABELS[product.categorySlug]?.[language] || product.category}
                 </span>
               </div>
               <span className="inline-flex items-center gap-0.5 text-[10px] font-semibold text-emerald-700 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-950/60 px-1.5 py-0.5 rounded flex-shrink-0">
-                <Check size={10} /> Fresh Bake
+                <Check size={10} /> {t.productFreshBake}
               </span>
             </div>
 
@@ -215,7 +223,7 @@ export default function ProductCard({ product, showQuickView = true }: ProductCa
               className="w-full py-2 px-3 rounded-xl bg-[var(--color-brand-surface)] hover:bg-[var(--color-brand-surface-elevated)] text-[var(--color-brand-primary-dark)] dark:text-[var(--color-brand-primary)] hover:text-[var(--color-brand-chocolate)] border-2 border-[var(--color-brand-primary)]/40 hover:border-[var(--color-brand-primary)] text-xs font-black shadow-xs transition-all flex items-center justify-center gap-1 active:scale-[0.98] min-h-[38px]"
               aria-label={`Add ${product.name} to cart`}
             >
-              <Plus size={14} /> ADD
+              <Plus size={14} /> {t.productQuickAdd}
             </button>
           )}
         </div>
@@ -281,15 +289,12 @@ export default function ProductCard({ product, showQuickView = true }: ProductCa
                   {product.description}
                 </p>
 
-                {/* Cake Customization (Message & Candles) */}
+                {/* Cake Customization (30-char preview & Candles) */}
                 <div className="space-y-2 pt-2 border-t border-[var(--color-brand-border)]">
-                  <input
-                    type="text"
-                    maxLength={35}
+                  <CakeMessagePreviewInput
                     value={customMessage}
-                    onChange={(e) => setCustomMessage(e.target.value)}
-                    placeholder="Message on cake (optional)..."
-                    className="w-full px-3 py-1.5 rounded-lg border border-[var(--color-brand-border)] bg-[var(--color-brand-surface-elevated)] text-[var(--color-brand-chocolate)] text-xs outline-none focus:border-[var(--color-brand-primary-dark)]"
+                    onChange={setCustomMessage}
+                    compact
                   />
                   <label className="flex items-center gap-2 text-xs text-[var(--color-brand-muted)] cursor-pointer">
                     <input
@@ -298,8 +303,35 @@ export default function ProductCard({ product, showQuickView = true }: ProductCa
                       onChange={(e) => setIncludeCandles(e.target.checked)}
                       className="rounded accent-[var(--color-brand-primary-dark)]"
                     />
-                    <span>Complimentary candles & wooden knife</span>
+                    <span>{t.cakeCandlesLabel}</span>
                   </label>
+                </div>
+
+                {/* Cake Details above Add to Cart */}
+                <div className="rounded-xl bg-[var(--color-brand-surface-elevated)] border border-[var(--color-brand-border)] p-2.5 text-[11px] space-y-1">
+                  <div>
+                    <span className="text-[var(--color-brand-muted)]">{t.productWeightLabel}: </span>
+                    <strong className="text-[var(--color-brand-chocolate)]">{dietary.weight || t.productNotSpecified}</strong>
+                    <span className="mx-1.5 text-[var(--color-brand-border)]">•</span>
+                    <span className="text-[var(--color-brand-muted)]">{t.productServingsLabel}: </span>
+                    <strong className="text-[var(--color-brand-chocolate)]">{dietary.servings || t.productNotSpecified}</strong>
+                  </div>
+                  <div>
+                    <span className="text-[var(--color-brand-muted)]">{t.productEggStatusLabel}: </span>
+                    <strong className="text-[var(--color-brand-chocolate)]">
+                      {dietary.eggStatus === 'eggless'
+                        ? t.productEggless
+                        : dietary.eggStatus === 'contains_egg'
+                        ? t.productContainsEgg
+                        : dietary.eggStatus === 'contains_egg_in_allergens'
+                        ? t.productContainsEggsInAllergens
+                        : t.productNotSpecified}
+                    </strong>
+                  </div>
+                  <div>
+                    <span className="text-[var(--color-brand-muted)]">{t.productAllergensLabel}: </span>
+                    <span className="text-[var(--color-brand-chocolate)]">{dietary.allergens || t.productNotSpecified}</span>
+                  </div>
                 </div>
 
                 {/* Modal Buttons */}
@@ -309,7 +341,7 @@ export default function ProductCard({ product, showQuickView = true }: ProductCa
                     onClick={(e) => {
                       e.preventDefault();
                       addItem(product, 1, {
-                        customMessage: customMessage.trim() || undefined,
+                        customMessage: customMessage.trim().slice(0, CAKE_MESSAGE_MAX_LENGTH) || undefined,
                         includeCandles,
                       });
                       toast.success(`${product.name} added to cart`);
@@ -317,7 +349,7 @@ export default function ProductCard({ product, showQuickView = true }: ProductCa
                     }}
                     className="w-full py-2.5 px-4 rounded-xl bg-[var(--color-brand-primary-dark)] hover:bg-[var(--color-brand-chocolate)] text-white text-xs font-bold shadow-xs flex items-center justify-center gap-2 transition-colors"
                   >
-                    <Plus size={15} /> Add to Cart — {formatPrice(product.price)}
+                    <Plus size={15} /> {t.productAddToCart} — {formatPrice(product.price)}
                   </button>
 
                   <Link
@@ -325,7 +357,7 @@ export default function ProductCard({ product, showQuickView = true }: ProductCa
                     onClick={() => setQuickViewOpen(false)}
                     className="block text-center text-xs font-bold text-[var(--color-brand-primary-dark)] hover:underline pt-1"
                   >
-                    View Full Product Details & Ingredients →
+                    {t.productViewDetails} →
                   </Link>
                 </div>
               </div>

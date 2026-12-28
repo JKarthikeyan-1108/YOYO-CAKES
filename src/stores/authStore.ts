@@ -235,7 +235,9 @@ export const useAuthStore = create<AuthState>()((set, get) => ({
       return true;
     }
 
-    const errorMsg = 'Invalid administrator credentials. Please check your admin email and password.';
+    const errorMsg = !isFirebaseConfigured
+      ? 'Administrator authentication requires Firebase configuration (VITE_FIREBASE_*). Customer storefront & demo orders remain available without sign-in.'
+      : 'Invalid administrator credentials. Please check your admin email and password.';
     set({ error: errorMsg, loading: false });
     throw new Error(errorMsg);
   },
@@ -361,28 +363,9 @@ export const useAuthStore = create<AuthState>()((set, get) => ({
   loginWithPhone: async (phoneNumber: string, appVerifier?: RecaptchaVerifier) => {
     set({ loading: true, error: null });
     if (!auth || !isFirebaseConfigured || !appVerifier) {
-      // Graceful demo simulator for local/offline testing
-      const simulatedResult: any = {
-        verificationId: `demo-verify-${Date.now()}`,
-        confirm: async (code: string) => {
-          if (!/^\d{6}$/.test(code)) {
-            throw new Error('Invalid verification code. Please enter a valid 6-digit code.');
-          }
-          const demoUser: any = {
-            uid: `phone-user-${phoneNumber.replace(/\D/g, '').slice(-10)}`,
-            phoneNumber,
-            displayName: `Customer (${phoneNumber.slice(-4)})`,
-            email: null,
-            emailVerified: true,
-            photoURL: null,
-            getIdTokenResult: async () => ({ claims: {} }),
-          };
-          get().setUser(demoUser);
-          return { user: demoUser };
-        },
-      };
-      set({ loading: false });
-      return simulatedResult as ConfirmationResult;
+      const err = new Error('Firebase Phone Auth verifier is required.');
+      set({ loading: false, error: err.message });
+      throw err;
     }
 
     try {
@@ -390,31 +373,8 @@ export const useAuthStore = create<AuthState>()((set, get) => ({
       set({ loading: false });
       return confirmationResult;
     } catch (err: any) {
-      console.warn('Firebase signInWithPhoneNumber failed, activating resilient OTP fallback:', err);
-      // Fall back to instant test OTP simulator so customer/tester is never locked out
-      const simulatedResult: any = {
-        verificationId: `fallback-verify-${Date.now()}`,
-        isSimulated: true,
-        confirm: async (code: string) => {
-          if (!/^\d{6}$/.test(code)) {
-            throw new Error('Invalid verification code. Please enter a valid 6-digit code.');
-          }
-          const cleanDigits = phoneNumber.replace(/\D/g, '').slice(-10);
-          const demoUser: any = {
-            uid: `phone-user-${cleanDigits || Date.now()}`,
-            phoneNumber,
-            displayName: `Customer (${phoneNumber.slice(-4)})`,
-            email: null,
-            emailVerified: true,
-            photoURL: null,
-            getIdTokenResult: async () => ({ claims: {} }),
-          };
-          get().setUser(demoUser);
-          return { user: demoUser };
-        },
-      };
-      set({ loading: false, error: null });
-      return simulatedResult as ConfirmationResult;
+      set({ loading: false, error: getAuthErrorMessage(err) });
+      throw err;
     }
   },
 

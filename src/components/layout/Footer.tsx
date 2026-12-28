@@ -1,6 +1,7 @@
 import { Link } from 'react-router-dom';
-import { Phone, Mail, MapPin, Clock, ArrowUp, ShieldCheck, Heart } from 'lucide-react';
+import { Phone, Mail, MapPin, Clock, ArrowUp, ShieldCheck, Heart, ExternalLink } from 'lucide-react';
 import BrandLogo from '@/components/common/BrandLogo';
+import { SHOP_NAME, SHOP_ADDRESS, SHOP_CITY, MAP_LINK } from '@/config/addresses';
 
 function InstagramIcon({ size = 18 }: { size?: number }) {
   return (
@@ -47,7 +48,7 @@ export default function Footer() {
               <BrandLogo variant="white" size="md" />
             </div>
             <p className="text-white/70 text-xs leading-relaxed mb-6">
-              Chennai's favorite handcrafted cloud bakery. Specializing in decadent 5-in-1 Torte cakes, molten Belgian brownies, and authentic Italian tiramisu, prepared in small fresh batches daily.
+              {SHOP_CITY}'s handcrafted patisserie bakery. Specializing in decadent 5-in-1 Torte cakes, molten Belgian brownies, and authentic Italian tiramisu, prepared in small fresh batches daily.
             </p>
             <div className="flex items-center gap-3">
               <a
@@ -59,7 +60,7 @@ export default function Footer() {
               >
                 <InstagramIcon size={16} />
               </a>
-              <span className="text-xs text-white/60 font-medium">@yoyocakes_chennai</span>
+              <span className="text-xs text-white/60 font-medium">@yoyocakes</span>
             </div>
           </div>
 
@@ -139,9 +140,17 @@ export default function Footer() {
               </li>
               <li className="flex items-start gap-2.5">
                 <MapPin size={15} className="text-[#FFD814] mt-0.5 flex-shrink-0" />
-                <div className="text-white/70 leading-relaxed">
-                  <span className="font-semibold text-white block">Central Kitchen:</span>
-                  14/2, 2nd Ave, Anna Nagar & T. Nagar Hub, Chennai – 600040
+                <div className="text-white/70 leading-relaxed space-y-1">
+                  <span className="font-semibold text-white block">{SHOP_NAME} Shop &amp; Pickup Counter:</span>
+                  <span>{SHOP_ADDRESS}</span>
+                  <a
+                    href={MAP_LINK}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1 text-[#FFD814] font-semibold hover:underline block"
+                  >
+                    <ExternalLink size={12} /> Get directions
+                  </a>
                 </div>
               </li>
               <li className="flex items-start gap-2.5">
@@ -186,7 +195,7 @@ export default function Footer() {
         <div className="container-main px-4 flex flex-col sm:flex-row items-center justify-between gap-2 text-[11px] text-[var(--color-brand-footer-muted)]/70">
           <p>© {CURRENT_YEAR} YOYO CAKES Private Limited. All rights reserved.</p>
           <p className="flex items-center gap-1">
-            Handcrafted with <Heart size={12} className="text-red-500 fill-red-500" /> in Chennai, India
+            Handcrafted with <Heart size={12} className="text-red-500 fill-red-500" /> in {SHOP_CITY}, India
           </p>
         </div>
       </div>
@@ -204,10 +213,18 @@ export default function Footer() {
           <span className="bg-white/10 px-2.5 py-0.5 rounded-full border border-white/10">🔒 256-Bit SSL</span>
         </div>
 
-        {/* Central Kitchen Info */}
-        <div className="text-[11px] text-white/70 space-y-0.5">
-          <p className="font-semibold text-white">Central Kitchen • Anna Nagar & T. Nagar, Chennai</p>
+        {/* Shop Address & Contact Info */}
+        <div className="text-[11px] text-white/70 space-y-1">
+          <p className="font-semibold text-white">{SHOP_NAME} • {SHOP_ADDRESS}</p>
           <p>
+            <a
+              href={MAP_LINK}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="text-[#FFD814] font-semibold underline mr-3"
+            >
+              Get directions
+            </a>
             Hotline:{' '}
             <a href="tel:+918428855444" className="text-[#FFD814] font-bold underline">
               +91 84288 55444
@@ -225,7 +242,7 @@ export default function Footer() {
 
         {/* Copyright */}
         <p className="text-[10px] text-white/40 pt-1 border-t border-white/10">
-          © {CURRENT_YEAR} YOYO CAKES Private Limited. Handcrafted with ❤️ in Chennai.
+          © {CURRENT_YEAR} YOYO CAKES Private Limited. Handcrafted with ❤️ in {SHOP_CITY}.
         </p>
       </div>
     </footer>

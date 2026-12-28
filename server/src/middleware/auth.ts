@@ -1,10 +1,11 @@
 import { Request, Response, NextFunction } from 'express';
-import { auth, db } from '../firebaseAdmin';
+import { auth, db, isFirebaseAdminConfigured } from '../firebaseAdmin';
 
 export interface AuthenticatedRequest extends Request {
   user?: {
     uid: string;
     email?: string;
+    phone_number?: string;
     admin?: boolean;
     name?: string;
   };
@@ -23,16 +24,43 @@ export async function verifyAuth(req: AuthenticatedRequest, res: Response, next:
   const token = authHeader.split('Bearer ')[1].trim();
 
   try {
+    if (typeof auth?.verifyIdToken !== 'function') {
+      res.status(503).json({
+        error: 'AuthServiceUnavailable',
+        message: 'Firebase Admin authentication is not configured on the backend server.',
+      });
+      return;
+    }
+
     const decodedToken = await auth.verifyIdToken(token);
     req.user = {
       uid: decodedToken.uid,
       email: decodedToken.email,
+      phone_number: decodedToken.phone_number,
       admin: Boolean(decodedToken.admin),
       name: decodedToken.name,
     };
     next();
   } catch (err: any) {
-    console.error('[Auth Middleware] Token verification failed:', err.message);
+    const msg = String(err?.message || '');
+    console.error('[Auth Middleware] Token verification failed:', msg);
+
+    const isMissingAdminCredentials =
+      !isFirebaseAdminConfigured &&
+      (msg.includes('default credentials') ||
+        msg.includes('ENOTFOUND') ||
+        msg.includes('metadata') ||
+        msg.includes('app/no-app'));
+
+    if (isMissingAdminCredentials) {
+      res.status(503).json({
+        error: 'AuthServiceUnavailable',
+        message:
+          'Firebase Admin credentials are missing on the server. Configure FIREBASE_CLIENT_EMAIL and FIREBASE_PRIVATE_KEY.',
+      });
+      return;
+    }
+
     res.status(401).json({
       error: 'Unauthorized',
       message: 'Invalid or expired authentication session. Please sign in again.',
@@ -49,6 +77,7 @@ export async function optionalAuth(req: AuthenticatedRequest, _res: Response, ne
       req.user = {
         uid: decodedToken.uid,
         email: decodedToken.email,
+        phone_number: decodedToken.phone_number,
         admin: Boolean(decodedToken.admin),
         name: decodedToken.name,
       };

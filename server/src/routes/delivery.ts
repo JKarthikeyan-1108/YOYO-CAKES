@@ -6,13 +6,15 @@ import {
   checkDeliveryServiceability,
 } from '../services/serviceability';
 import { verifyAuth, requireAdmin, optionalAuth, AuthenticatedRequest } from '../middleware/auth';
+import { SHOP_CITY, SHOP_STATE } from '../config/addresses';
 
 const router = Router();
 
 // Validation schema for checking serviceability
 const CheckServiceabilitySchema = z.object({
-  latitude: z.number().min(-90).max(90),
-  longitude: z.number().min(-180).max(180),
+  latitude: z.number().min(-90).max(90).optional().default(0),
+  longitude: z.number().min(-180).max(180).optional().default(0),
+  pincode: z.string().optional(),
   subtotal: z.number().nonnegative().optional().default(0),
   fulfillment: z.enum(['delivery', 'pickup']).optional().default('delivery'),
 });
@@ -92,8 +94,15 @@ router.post('/check-serviceability', optionalAuth, async (req: AuthenticatedRequ
       return;
     }
 
-    const { latitude, longitude, subtotal, fulfillment } = parsed.data;
-    const result = await checkDeliveryServiceability(latitude, longitude, subtotal, fulfillment);
+    const { latitude, longitude, pincode, subtotal, fulfillment } = parsed.data;
+    const result = await checkDeliveryServiceability(
+      latitude,
+      longitude,
+      subtotal,
+      fulfillment,
+      undefined,
+      pincode
+    );
     res.json(result);
   } catch (error: any) {
     console.error('[Delivery Routes] Serviceability check error:', error);
@@ -142,8 +151,8 @@ router.post('/reverse-geocode', optionalAuth, async (req: Request, res: Response
             formattedAddress: first.formatted_address,
             street,
             locality: locality || city,
-            city: city || 'Chennai',
-            state: state || 'Tamil Nadu',
+            city: city || SHOP_CITY,
+            state: state || SHOP_STATE,
             postalCode,
             latitude,
             longitude,
@@ -158,12 +167,12 @@ router.post('/reverse-geocode', optionalAuth, async (req: Request, res: Response
 
   // Graceful fallback response if Google Maps API key is not configured on server
   res.json({
-    formattedAddress: `${latitude.toFixed(4)}, ${longitude.toFixed(4)}, Chennai, Tamil Nadu`,
+    formattedAddress: `${latitude.toFixed(4)}, ${longitude.toFixed(4)}, Tamil Nadu`,
     street: '',
     locality: 'Selected Location',
-    city: 'Chennai',
+    city: 'Selected Area',
     state: 'Tamil Nadu',
-    postalCode: '600001',
+    postalCode: '',
     latitude,
     longitude,
   });

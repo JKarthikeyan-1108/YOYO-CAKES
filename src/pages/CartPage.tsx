@@ -15,16 +15,19 @@ import {
   Share2,
   Sparkles,
   HelpCircle,
-  Lock,
   Store,
+  AlertCircle,
 } from 'lucide-react';
-import { useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import toast from 'react-hot-toast';
-import { useCartStore } from '@/stores/cartStore';
+import { useCartStore, getItemCakeMessages } from '@/stores/cartStore';
 import { useWishlistStore } from '@/stores/wishlistStore';
-import { useAuthStore } from '@/stores/authStore';
+import { useLanguageStore } from '@/stores/languageStore';
+import { CATEGORY_LABELS, getTranslations, formatShortfallPrompt } from '@/i18n/translations';
+import { CakeMessagePreviewInput } from '@/components/cart/CakeMessageEditor';
 import { formatPrice, PRODUCTS } from '@/data/products';
-import { validateCouponInFirestore } from '@/services/firestoreService';
+import { getActiveValidOffers } from '@/config/offers';
+import { SHOP_NAME, SHOP_ADDRESS, SHOP_CITY, MAP_LINK } from '@/config/addresses';
 import { triggerHaptic } from '@/services/mobileService';
 
 // Real bakery pairings from the 27 catalog products
@@ -41,38 +44,46 @@ export default function CartPage() {
     savedItems,
     addItem,
     updateQuantity,
+    updateCakeMessage,
+    updateCustomization,
     removeItem,
     clearCart,
     saveForLater,
     moveToCartFromSaved,
     removeSavedItem,
+    appliedCouponCode,
+    couponNotice,
+    applyCoupon,
+    removeCoupon,
+    revalidateAppliedCoupon,
     getSubtotal,
+    getDiscount,
+    getTotal,
     getItemCount,
   } = useCartStore();
 
   const toggleWishlist = useWishlistStore((s) => s.toggleItem);
   const isInWishlist = useWishlistStore((s) => s.isInWishlist);
   const navigate = useNavigate();
-  const { user } = useAuthStore();
+  const language = useLanguageStore((s) => s.language);
+  const t = getTranslations(language);
 
-  const [fulfillmentMode] = useState<'pickup'>('pickup');
-  const [couponCode, setCouponCode] = useState('');
-  const [couponApplied, setCouponApplied] = useState(false);
-  const [discountAmount, setDiscountAmount] = useState(0);
+  const [couponCodeInput, setCouponCodeInput] = useState(appliedCouponCode || '');
   const [isGiftOrder, setIsGiftOrder] = useState(false);
 
   const subtotal = getSubtotal();
   const itemCount = getItemCount();
-  const discount = couponApplied ? discountAmount : 0;
-  const estimatedTotal = Math.max(0, subtotal - discount);
+  const discount = getDiscount();
+  const estimatedTotal = getTotal();
+  const couponApplied = Boolean(appliedCouponCode && discount > 0);
+  const validOffers = useMemo(() => getActiveValidOffers(), []);
+
+  useEffect(() => {
+    void revalidateAppliedCoupon();
+  }, [revalidateAppliedCoupon]);
 
   const handleProceedToCheckout = () => {
     triggerHaptic('heavy');
-    if (!user) {
-      toast.error('Please sign in or create an account to place your order.');
-      navigate('/login?redirect=/checkout');
-      return;
-    }
     navigate('/checkout');
   };
 
@@ -95,12 +106,12 @@ export default function CartPage() {
       itemLines,
       ``,
       `*Subtotal:* ${formatPrice(subtotal)}`,
-      discount > 0 ? `*Discount:* -${formatPrice(discount)}` : '',
+      discount > 0 ? `*Discount (${appliedCouponCode}):* -${formatPrice(discount)}` : '',
       `*Fulfillment:* Bakery Kitchen Pickup (₹0)`,
       isGiftOrder ? `*Gift Packaging Requested:* Yes 🎁` : '',
       `*Estimated Total:* ${formatPrice(estimatedTotal)}`,
       ``,
-      `Please confirm kitchen pickup availability in Chennai & Coimbatore. Thank you!`,
+      `Please confirm pickup availability at ${SHOP_NAME} (${SHOP_ADDRESS}). Directions: ${MAP_LINK}`,
     ].filter(Boolean);
 
     const waUrl = `https://wa.me/${hotline}?text=${encodeURIComponent(messageLines.join('\n'))}`;
@@ -108,20 +119,16 @@ export default function CartPage() {
   };
 
   const handleApplyCoupon = async (codeToApply?: string) => {
-    const code = (codeToApply || couponCode).trim();
+    const code = (codeToApply || couponCodeInput).trim();
     if (!code) return;
-    const res = await validateCouponInFirestore(code, subtotal);
+    const res = await applyCoupon(code);
     if (res.valid) {
       triggerHaptic('success');
-      setCouponApplied(true);
-      setDiscountAmount(res.discount);
-      setCouponCode(code);
-      toast.success(res.message || 'Coupon applied successfully!');
+      setCouponCodeInput(res.code);
+      toast.success(res.message || 'Promo code applied successfully!');
     } else {
       triggerHaptic('error');
-      setCouponApplied(false);
-      setDiscountAmount(0);
-      toast.error(res.message || 'Invalid coupon code');
+      toast.error(res.message || 'Invalid promo code');
     }
   };
 
@@ -151,23 +158,23 @@ export default function CartPage() {
             <ShoppingCart size={40} />
           </div>
           <h2 className="font-heading text-2xl sm:text-3xl font-extrabold text-[var(--color-brand-chocolate)] mb-2">
-            Your YOYO Cart is empty
+            {t.cartEmptyTitle}
           </h2>
           <p className="text-sm text-[var(--color-brand-muted)] mb-8 max-w-sm mx-auto">
-            Explore our fresh artisanal 5-in-1 Torte cakes, molten brownies, and handcrafted celebration treats!
+            {t.cartEmptySubtitle}
           </p>
           <div className="flex flex-col sm:flex-row gap-3 justify-center">
             <Link
               to="/shop"
               className="px-8 py-3 bg-[var(--color-brand-primary-dark)] hover:bg-[var(--color-brand-chocolate)] text-white font-bold rounded-full text-sm shadow-xs transition-all flex items-center justify-center gap-2 cursor-pointer"
             >
-              Shop All 27 Treats <ArrowRight size={16} />
+              {t.cartShopAllTreats} <ArrowRight size={16} />
             </Link>
             <Link
               to="/wishlist"
               className="px-6 py-3 bg-[var(--color-brand-surface)] border border-[var(--color-brand-border)] hover:bg-[var(--color-brand-cream-dark)] text-[var(--color-brand-chocolate)] font-semibold rounded-full text-sm transition-all flex items-center justify-center gap-2 cursor-pointer"
             >
-              <Heart size={16} className="text-red-500" /> View Wishlist
+              <Heart size={16} className="text-red-500" /> {t.cartViewWishlist}
             </Link>
           </div>
         </div>
@@ -181,9 +188,9 @@ export default function CartPage() {
         {/* Checkout Progress Steps */}
         <div className="flex justify-center mb-6">
           <ul className="steps steps-horizontal w-full max-w-lg text-xs font-bold">
-            <li className="step step-primary" data-content="1">Shopping Cart</li>
-            <li className="step text-[var(--color-brand-muted)]" data-content="2">Kitchen Pickup</li>
-            <li className="step text-[var(--color-brand-muted)]" data-content="3">Payment & Review</li>
+            <li className="step step-primary" data-content="1">{t.cartStepCart}</li>
+            <li className="step text-[var(--color-brand-muted)]" data-content="2">{t.cartStepPickup}</li>
+            <li className="step text-[var(--color-brand-muted)]" data-content="3">{t.cartStepPayment}</li>
           </ul>
         </div>
 
@@ -195,15 +202,15 @@ export default function CartPage() {
             </div>
             <div>
               <p className="text-xs sm:text-sm font-bold text-[var(--color-brand-chocolate)]">
-                Fresh Patisserie Kitchen Pickup
+                {t.cartPickupStripTitle}
               </p>
               <p className="text-[11px] text-[var(--color-brand-muted)] mt-0.5">
-                Handcrafted small-batch celebration treats baked fresh daily. Ready for collection at our Central Kitchen counters.
+                {t.cartPickupStripDesc}
               </p>
             </div>
           </div>
           <div className="text-[11px] font-semibold text-emerald-700 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-950/60 px-3 py-1.5 rounded-lg self-start sm:self-auto flex items-center gap-1.5 border border-emerald-100 dark:border-emerald-900/40">
-            <CheckCircle2 size={13} /> 100% Eggless & Fresh Guaranteed
+            <CheckCircle2 size={13} /> {t.cartFreshBadge}
           </div>
         </div>
 
@@ -215,10 +222,10 @@ export default function CartPage() {
               <div className="flex items-baseline justify-between border-b border-[var(--color-brand-border)] pb-3 mb-4">
                 <div>
                   <h1 className="font-heading text-2xl sm:text-3xl font-extrabold text-[var(--color-brand-chocolate)]">
-                    Shopping Cart
+                    {t.cartTitle}
                   </h1>
                   <span className="text-xs text-[var(--color-brand-muted)]">
-                    {items.length === 0 ? 'No items selected' : `${itemCount} items currently in cart`}
+                    {items.length === 0 ? '0' : `${itemCount}`}
                   </span>
                 </div>
                 <div className="text-right hidden sm:block">
@@ -263,10 +270,10 @@ export default function CartPage() {
                                 {item.product.name}
                               </Link>
                               <p className="text-xs text-[var(--color-brand-muted)] mt-0.5">
-                                Category: {item.product.category}
+                                {CATEGORY_LABELS[item.product.categorySlug]?.[language] || item.product.category}
                               </p>
                               <div className="text-xs text-emerald-600 dark:text-emerald-400 font-semibold mt-1">
-                                In Stock • Baked Fresh Daily
+                                {t.productInStock} • {t.productFreshBake}
                               </div>
                             </div>
                             <div className="text-left sm:text-right">
@@ -281,21 +288,39 @@ export default function CartPage() {
                             </div>
                           </div>
 
-                          {/* Custom Cake Message or Candle details */}
-                          {(item.customMessage || item.includeCandles) && (
-                            <div className="mt-2 text-xs bg-[var(--color-brand-surface-elevated)] p-2.5 rounded-lg border border-[var(--color-brand-border)] text-[var(--color-brand-chocolate)] space-y-1">
-                              {item.customMessage && (
-                                <p className="font-medium">
-                                  Message on Cake: <span className="font-bold">"{item.customMessage}"</span>
-                                </p>
-                              )}
-                              {item.includeCandles && (
-                                <p className="text-[11px] text-[var(--color-brand-primary)] font-semibold">
-                                  ✓ Celebration knife and candle included
-                                </p>
-                              )}
-                            </div>
-                          )}
+                          {/* Editable Per-Cake Messages (30-char limit + plaque preview per unit) */}
+                          <div className="mt-3 p-3 rounded-xl bg-[var(--color-brand-surface-elevated)] border border-[var(--color-brand-border)] space-y-3">
+                            <p className="text-[11px] font-bold text-[var(--color-brand-muted)]">
+                              {t.cakeMessageEachHint}
+                            </p>
+                            {getItemCakeMessages(item).map((msg, cakeIdx) => (
+                              <CakeMessagePreviewInput
+                                key={`${item.product.id}-cake-msg-${cakeIdx}`}
+                                inputId={`cart-msg-${item.product.id}-${cakeIdx}`}
+                                data-testid={`cart-cake-message-${item.product.id}-${cakeIdx}`}
+                                compact
+                                label={
+                                  item.quantity > 1
+                                    ? `${item.product.name} — ${t.cakeUnitLabel} #${cakeIdx + 1}`
+                                    : `${item.product.name} — ${t.cakeMessageTitle}`
+                                }
+                                value={msg}
+                                onChange={(val) => updateCakeMessage(item.product.id, cakeIdx, val)}
+                              />
+                            ))}
+
+                            <label className="flex items-center gap-2 text-xs text-[var(--color-brand-chocolate)] cursor-pointer pt-1">
+                              <input
+                                type="checkbox"
+                                checked={Boolean(item.includeCandles)}
+                                onChange={(e) =>
+                                  updateCustomization(item.product.id, { includeCandles: e.target.checked })
+                                }
+                                className="rounded accent-[var(--color-brand-primary-dark)] cursor-pointer"
+                              />
+                              <span>{t.cakeCandlesLabel}</span>
+                            </label>
+                          </div>
 
                           {/* Controls Bar: Stepper & Actions */}
                           <div className="flex flex-wrap items-center gap-3 sm:gap-4 mt-4 pt-3 border-t border-[var(--color-brand-border)] text-xs">
@@ -342,7 +367,7 @@ export default function CartPage() {
                               }}
                               className="text-[var(--color-brand-primary)] hover:underline font-medium cursor-pointer"
                             >
-                              Delete
+                              {t.cartDelete}
                             </button>
 
                             <span className="text-[var(--color-brand-border)]">|</span>
@@ -354,7 +379,7 @@ export default function CartPage() {
                               }}
                               className="text-[var(--color-brand-primary)] hover:underline font-medium cursor-pointer"
                             >
-                              Save for later
+                              {t.cartSaveForLater}
                             </button>
 
                             <span className="text-[var(--color-brand-border)]">|</span>
@@ -363,7 +388,7 @@ export default function CartPage() {
                               onClick={() => handleMoveToWishlist(item.product)}
                               className="text-[var(--color-brand-primary)] hover:underline font-medium cursor-pointer"
                             >
-                              Move to Wishlist
+                              {t.cartMoveToWishlist}
                             </button>
 
                             <span className="text-[var(--color-brand-border)] hidden sm:inline">|</span>
@@ -393,17 +418,17 @@ export default function CartPage() {
                       }}
                       className="text-xs text-[var(--color-brand-muted)] hover:text-red-500 transition-colors flex items-center gap-1 cursor-pointer"
                     >
-                      <Trash2 size={13} /> Clear all items
+                      <Trash2 size={13} /> {t.cartClearAll}
                     </button>
                     <Link
                       to="/shop"
                       className="text-xs text-[var(--color-brand-primary)] hover:underline font-medium"
                     >
-                      Continue shopping
+                      {t.cartContinueShopping}
                     </Link>
                   </div>
                   <div className="text-sm sm:text-base text-[var(--color-brand-chocolate)]">
-                    Subtotal ({itemCount} {itemCount === 1 ? 'item' : 'items'}):{' '}
+                    {t.cartSubtotalLabel} ({itemCount}):{' '}
                     <span className="text-lg sm:text-xl font-extrabold text-[var(--color-brand-chocolate)]">
                       {formatPrice(subtotal)}
                     </span>
@@ -541,7 +566,7 @@ export default function CartPage() {
                     <span>Bakery Kitchen Pickup (₹0 Free)</span>
                   </div>
                   <p className="text-[11px] text-[var(--color-brand-muted)] leading-relaxed">
-                    Collect freshly boxed treats from Anna Nagar Central Kitchen or T. Nagar Hub. Choose your pickup slot at checkout.
+                    Collect freshly boxed treats from {SHOP_NAME}, {SHOP_ADDRESS}. Choose your pickup slot at checkout.
                   </p>
                 </div>
               </div>
@@ -549,7 +574,7 @@ export default function CartPage() {
               {/* Subtotal Display */}
               <div className="mb-4">
                 <div className="text-sm text-[var(--color-brand-muted)]">
-                  Subtotal ({itemCount} {itemCount === 1 ? 'item' : 'items'}):
+                  {t.cartSubtotalLabel} ({itemCount}):
                 </div>
                 <div className="text-2xl font-extrabold text-[var(--color-brand-chocolate)]">
                   {formatPrice(subtotal)}
@@ -574,16 +599,13 @@ export default function CartPage() {
                 </div>
               </label>
 
-              {/* Proceed to Buy with Auth Gate */}
+              {/* Proceed to Buy (Guest checkout supported directly without login) */}
               <button
                 type="button"
                 onClick={handleProceedToCheckout}
                 className="w-full py-3.5 bg-[var(--color-brand-primary-dark)] hover:bg-[var(--color-brand-chocolate)] text-white font-bold rounded-full text-center flex items-center justify-center gap-2 shadow-xs transition-all text-sm mb-3 active:scale-[0.99] cursor-pointer"
               >
-                {!user && <Lock size={15} className="text-white/80" />}
-                <span>
-                  {user ? `Proceed to Buy (${itemCount} items)` : `Sign In to Buy (${itemCount} items)`}
-                </span>
+                <span>{t.cartProceedToBuy} ({itemCount})</span>
               </button>
 
               {/* WhatsApp Quick Order Button */}
@@ -592,57 +614,82 @@ export default function CartPage() {
                 onClick={handleWhatsAppCartOrder}
                 className="w-full py-3 bg-[#25D366] hover:bg-[#1EBE5D] text-white font-bold rounded-full text-center flex items-center justify-center gap-2 shadow-xs transition-all text-xs cursor-pointer"
               >
-                <MessageCircle size={16} /> Order Cart via WhatsApp
+                <MessageCircle size={16} /> {t.cartOrderViaWhatsapp}
               </button>
 
               {/* Promo Code Section */}
               <div className="mt-5 pt-4 border-t border-[var(--color-brand-border)]">
                 <label className="text-xs font-bold text-[var(--color-brand-chocolate)] mb-2 flex items-center justify-between">
-                  <span>Apply Promotional Code</span>
-                  <Tag size={13} className="text-[var(--color-brand-muted)]" />
+                  <span>{t.cartApplyPromoLabel}</span>
+                  <span className="text-[10px] font-medium text-[var(--color-brand-muted)] flex items-center gap-1">
+                    {t.cartOneCodePerOrder} <Tag size={12} />
+                  </span>
                 </label>
                 <div className="join w-full mb-2">
                   <input
                     type="text"
-                    value={couponCode}
-                    onChange={(e) => setCouponCode(e.target.value.toUpperCase())}
-                    placeholder="Enter code (e.g. YOYO10)"
+                    value={couponApplied ? appliedCouponCode || '' : couponCodeInput}
+                    onChange={(e) => setCouponCodeInput(e.target.value.toUpperCase())}
+                    placeholder={t.cartPromoPlaceholder}
                     className="join-item input input-bordered input-sm flex-1 text-xs uppercase font-mono tracking-wider focus:outline-[var(--color-brand-primary)] bg-[var(--color-brand-surface-elevated)] text-[var(--color-brand-chocolate)] border-[var(--color-brand-border)]"
                     disabled={couponApplied}
                   />
                   <button
                     type="button"
                     onClick={() => handleApplyCoupon()}
-                    disabled={couponApplied || !couponCode.trim()}
+                    disabled={couponApplied || !couponCodeInput.trim()}
                     className="join-item btn btn-neutral btn-sm text-xs font-bold px-4"
                   >
-                    {couponApplied ? 'Applied ✓' : 'Apply'}
+                    {couponApplied ? t.cartAppliedBtn : t.cartApplyBtn}
                   </button>
                 </div>
 
-                {!couponApplied && (
-                  <div className="flex flex-wrap gap-1.5 text-[10px] mt-2">
-                    <button
-                      type="button"
-                      onClick={() => handleApplyCoupon('YOYO10')}
-                      className="badge badge-warning badge-outline hover:badge-warning cursor-pointer font-mono font-bold transition-all"
-                    >
-                      YOYO10 (10% OFF)
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => handleApplyCoupon('FIRST50')}
-                      className="badge badge-warning badge-outline hover:badge-warning cursor-pointer font-mono font-bold transition-all"
-                    >
-                      FIRST50 (₹50 OFF)
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => handleApplyCoupon('SWEET20')}
-                      className="badge badge-warning badge-outline hover:badge-warning cursor-pointer font-mono font-bold transition-all"
-                    >
-                      SWEET20 (20% OFF)
-                    </button>
+                {/* One-tap valid offers & below-minimum shortfall nudges */}
+                {!couponApplied && validOffers.length > 0 && (
+                  <div className="space-y-2 mt-2.5" data-testid="cart-valid-offers">
+                    <p className="text-[10px] font-bold uppercase tracking-wider text-[var(--color-brand-muted)]">
+                      {t.cartValidOffersTitle}
+                    </p>
+                    <div className="flex flex-wrap gap-1.5 text-[11px]">
+                      {validOffers
+                        .filter((offer) => subtotal >= offer.minOrderAmount)
+                        .map((offer) => (
+                          <button
+                            key={offer.code}
+                            type="button"
+                            onClick={() => handleApplyCoupon(offer.code)}
+                            className="badge badge-warning badge-outline hover:badge-warning cursor-pointer font-mono font-bold transition-all py-2.5 px-3"
+                          >
+                            {offer.label}
+                          </button>
+                        ))}
+                    </div>
+
+                    {validOffers.some((offer) => subtotal < offer.minOrderAmount) && (
+                      <div className="space-y-1 pt-1">
+                        {validOffers
+                          .filter((offer) => subtotal < offer.minOrderAmount)
+                          .map((offer) => {
+                            const shortfall = Math.max(1, offer.minOrderAmount - subtotal);
+                            return (
+                              <p
+                                key={offer.code}
+                                data-testid={`offer-shortfall-${offer.code}`}
+                                className="text-[11px] font-medium text-amber-700 dark:text-amber-300 bg-amber-500/10 border border-amber-500/20 rounded-lg px-2.5 py-1.5"
+                              >
+                                {formatShortfallPrompt(language, shortfall, offer.code)}
+                              </p>
+                            );
+                          })}
+                      </div>
+                    )}
+                  </div>
+                )}
+
+                {couponNotice && !couponApplied && (
+                  <div className="alert alert-warning text-xs py-2 px-3 mt-2 shadow-xs flex items-start gap-1.5">
+                    <AlertCircle size={14} className="mt-0.5 flex-shrink-0" />
+                    <span>{couponNotice}</span>
                   </div>
                 )}
 
@@ -650,19 +697,18 @@ export default function CartPage() {
                   <div className="alert alert-success text-xs py-2 px-3 mt-2 shadow-xs flex items-center justify-between">
                     <div className="flex items-center gap-1.5 font-bold">
                       <CheckCircle2 size={15} />
-                      <span>Coupon "{couponCode}" applied (-{formatPrice(discount)})</span>
+                      <span>Promo "{appliedCouponCode}" applied (-{formatPrice(discount)})</span>
                     </div>
                     <button
                       type="button"
                       onClick={() => {
-                        setCouponApplied(false);
-                        setDiscountAmount(0);
-                        setCouponCode('');
-                        toast.success('Coupon removed');
+                        removeCoupon();
+                        setCouponCodeInput('');
+                        toast.success('Promo code removed');
                       }}
                       className="btn btn-ghost btn-xs text-xs font-bold text-red-700 hover:bg-transparent hover:underline"
                     >
-                      Remove
+                      {t.cartRemoveBtn}
                     </button>
                   </div>
                 )}
@@ -671,21 +717,21 @@ export default function CartPage() {
               {/* Price Breakdown Summary */}
               <div className="mt-4 pt-4 border-t border-[var(--color-brand-border)] space-y-2 text-xs text-[var(--color-brand-muted)]">
                 <div className="flex justify-between">
-                  <span>Items total</span>
+                  <span>{t.cartItemsTotal}</span>
                   <span className="font-semibold text-[var(--color-brand-chocolate)]">{formatPrice(subtotal)}</span>
                 </div>
                 {couponApplied && (
                   <div className="flex justify-between text-emerald-600 dark:text-emerald-400 font-semibold">
-                    <span>Promotion discount</span>
+                    <span>{t.cartPromoDiscount} ({appliedCouponCode})</span>
                     <span>-{formatPrice(discount)}</span>
                   </div>
                 )}
                 <div className="flex justify-between">
-                  <span>Kitchen counter pickup</span>
-                  <span className="font-bold text-emerald-600 dark:text-emerald-400">₹0 (Free)</span>
+                  <span>{t.cartPickupFeeLabel}</span>
+                  <span className="font-bold text-emerald-600 dark:text-emerald-400">{t.cartFree}</span>
                 </div>
                 <div className="flex justify-between text-sm font-extrabold text-[var(--color-brand-chocolate)] pt-2 border-t border-[var(--color-brand-border)]">
-                  <span>Total to Pay:</span>
+                  <span>{t.cartTotalToPay}</span>
                   <div className="text-right">
                     <span className="text-base text-[var(--color-brand-primary)]">{formatPrice(estimatedTotal)}</span>
                   </div>
@@ -700,7 +746,7 @@ export default function CartPage() {
                 </div>
                 <div className="flex items-center gap-2">
                   <Clock size={14} className="text-amber-600" />
-                  <span>Fresh daily bakes across Chennai & Coimbatore</span>
+                  <span>Fresh daily bakes at {SHOP_NAME}, {SHOP_CITY}</span>
                 </div>
                 <div className="flex items-center gap-2">
                   <HelpCircle size={14} className="text-blue-500" />
@@ -720,7 +766,7 @@ export default function CartPage() {
         >
           <div>
             <span className="text-[10px] text-[var(--color-brand-muted)] block uppercase font-bold">
-              Subtotal ({itemCount} {itemCount === 1 ? 'item' : 'items'})
+              {discount > 0 ? 'Total' : 'Subtotal'} ({itemCount} {itemCount === 1 ? 'item' : 'items'})
             </span>
             <span className="font-heading text-base font-extrabold text-[var(--color-brand-chocolate)] leading-none">
               {formatPrice(estimatedTotal)}
@@ -742,7 +788,7 @@ export default function CartPage() {
               onClick={handleProceedToCheckout}
               className="py-2.5 px-5 rounded-full bg-[var(--color-brand-primary-dark)] hover:bg-[var(--color-brand-chocolate)] active:scale-95 text-white font-bold text-xs shadow-md flex items-center gap-1.5 cursor-pointer transition-all"
             >
-              <span>Proceed to Buy</span>
+              <span>{t.cartProceedToBuy}</span>
               <ArrowRight size={14} />
             </button>
           </div>

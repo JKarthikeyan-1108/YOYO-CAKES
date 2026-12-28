@@ -15,6 +15,26 @@ service cloud.firestore {
       return isAuthenticated() && request.auth.uid == userId;
     }
 
+    function isOrderOwner(orderData) {
+      return isAuthenticated() && (
+        orderData.userId == request.auth.uid ||
+        (request.auth.token.phone_number != null &&
+          orderData.verifiedPhone != null &&
+          orderData.verifiedPhone == request.auth.token.phone_number)
+      );
+    }
+
+    function isValidNewOrder(data) {
+      return isAuthenticated() &&
+        data.userId == request.auth.uid &&
+        request.auth.token.phone_number != null &&
+        data.verifiedPhone == request.auth.token.phone_number &&
+        data.items is list &&
+        data.items.size() > 0 &&
+        data.total is number &&
+        data.total >= 0;
+    }
+
     // 1. users: Customer profile documents
     // Customers can read & write their own profile; cannot self-grant 'role' or 'admin'
     match /users/{userId} {
@@ -56,11 +76,10 @@ service cloud.firestore {
       allow read, write: if isOwner(userId) || isAdmin();
     }
 
-    // 8. orders: Customer orders with snapshots
+    // 8. orders: Customer orders (owner-only via Firebase UID or OTP-verified phone_number, plus admins)
     match /orders/{orderId} {
-      allow read: if isAdmin() 
-                  || (isAuthenticated() && (resource.data.userId == request.auth.uid || resource.data.customer.email == request.auth.token.email));
-      allow create: if true; // Allows customer and guest checkout
+      allow read: if isAdmin() || isOrderOwner(resource.data);
+      allow create: if isAdmin() || isValidNewOrder(request.resource.data);
       allow update, delete: if isAdmin();
     }
 
@@ -68,8 +87,17 @@ service cloud.firestore {
     match /payments/{paymentId} {
       allow read: if isAdmin() 
                   || (isAuthenticated() && resource.data.userId == request.auth.uid);
-      allow create: if isAuthenticated() || isAdmin();
+      allow create: if isAdmin()
+                    || (isAuthenticated() &&
+                        request.resource.data.userId == request.auth.uid &&
+                        request.resource.data.amount is number &&
+                        request.resource.data.amount >= 0);
       allow update, delete: if isAdmin();
+    }
+
+    // 9b. paymentIntents: Server-managed Razorpay payment intents
+    match /paymentIntents/{intentId} {
+      allow read, write: if isAdmin();
     }
 
     // 10. coupons: Promotion codes (e.g. YOYO10)

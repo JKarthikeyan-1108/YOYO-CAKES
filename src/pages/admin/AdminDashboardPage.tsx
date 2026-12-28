@@ -15,18 +15,24 @@ import { ResponsiveContainer, AreaChart, Area, XAxis, YAxis, Tooltip, CartesianG
 import { getAllOrders, type Order } from '@/lib/orders';
 import { formatPrice } from '@/data/products';
 import { useProductStore } from '@/stores/productStore';
+import { useAuthStore } from '@/stores/authStore';
 
 export default function AdminDashboardPage() {
   const [orders, setOrders] = useState<Order[]>([]);
   const products = useProductStore((s) => s.products);
+  const { user, isAdmin } = useAuthStore();
 
   useEffect(() => {
     async function load() {
-      const data = await getAllOrders();
+      const data = await getAllOrders({
+        uid: user?.uid,
+        email: user?.email,
+        isAdmin,
+      });
       setOrders(data);
     }
     load();
-  }, []);
+  }, [user?.uid, user?.email, isAdmin]);
 
   // Compute live metrics from actual stored records
   const totalOrders = orders.length;
@@ -252,7 +258,7 @@ export default function AdminDashboardPage() {
               <h2 className="font-heading text-lg font-bold text-[var(--color-brand-chocolate)]">
                 Recent Customer Orders
               </h2>
-              <span className="text-xs text-[var(--color-brand-muted)]">Latest orders placed across Chennai</span>
+              <span className="text-xs text-[var(--color-brand-muted)]">Latest bakery orders &amp; counter pickups</span>
             </div>
             <Link
               to="/admin/orders"

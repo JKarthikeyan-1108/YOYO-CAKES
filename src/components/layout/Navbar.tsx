@@ -32,7 +32,11 @@ import { useAuthStore } from '@/stores/authStore';
 import { useProductStore } from '@/stores/productStore';
 import BrandLogo from '@/components/common/BrandLogo';
 import ThemeToggle from '@/components/common/ThemeToggle';
+import LanguageToggle from '@/components/common/LanguageToggle';
+import { useLanguageStore } from '@/stores/languageStore';
+import { CATEGORY_LABELS, getTranslations } from '@/i18n/translations';
 import { CATEGORIES, formatPrice } from '@/data/products';
+import { SHOP_CITY, SHOP_PINCODE, MAP_LINK } from '@/config/addresses';
 import toast from 'react-hot-toast';
 
 export default function Navbar() {
@@ -53,6 +57,8 @@ export default function Navbar() {
   const wishlistCount = useWishlistStore((s) => s.items.length);
   const { user, logout, isAdmin } = useAuthStore();
   const products = useProductStore((s) => s.products);
+  const language = useLanguageStore((s) => s.language);
+  const t = getTranslations(language);
 
   // Lock body scroll when drawer open
   useEffect(() => {
@@ -142,20 +148,20 @@ export default function Navbar() {
 
   // Mobile nav items
   const navLinks = [
-    { to: '/', label: 'Home', icon: Home },
-    { to: '/shop', label: 'All Products', icon: Package },
-    { to: '/shop?category=cakes', label: 'Cakes', icon: Cake },
-    { to: '/shop?category=tiramisu-desserts', label: 'Tiramisu & Desserts', icon: Coffee },
-    { to: '/shop?category=brownies', label: 'Brownies', icon: IceCream },
-    { to: '/shop?category=tea-cakes-pies', label: 'Tea Cakes & Pies', icon: BookOpen },
-    { to: '/shop?category=mini-jar-cakes', label: 'Mini Jar Cakes', icon: IceCream },
-    { to: '/about', label: 'Our Story & Kitchens', icon: Store },
+    { to: '/', label: t.navHome, icon: Home },
+    { to: '/shop', label: t.navAllProducts, icon: Package },
+    { to: '/shop?category=cakes', label: CATEGORY_LABELS.cakes[language], icon: Cake },
+    { to: '/shop?category=tiramisu-desserts', label: CATEGORY_LABELS['tiramisu-desserts'][language], icon: Coffee },
+    { to: '/shop?category=brownies', label: CATEGORY_LABELS.brownies[language], icon: IceCream },
+    { to: '/shop?category=tea-cakes-pies', label: CATEGORY_LABELS['tea-cakes-pies'][language], icon: BookOpen },
+    { to: '/shop?category=mini-jar-cakes', label: CATEGORY_LABELS['mini-jar-cakes'][language], icon: IceCream },
+    { to: '/about', label: 'Our Story & Shop', icon: Store },
   ];
 
 
   const accountLinks = [
-    { to: '/cart', label: 'Shopping Cart', icon: ShoppingCart },
-    { to: '/orders', label: 'My Orders', icon: ClipboardList },
+    { to: '/cart', label: t.navCart, icon: ShoppingCart },
+    { to: '/orders', label: t.navOrders, icon: ClipboardList },
     { to: '/account?tab=profile', label: 'My Profile', icon: User },
     { to: '/account?tab=settings', label: 'Account Settings', icon: Settings },
     { to: '/wishlist', label: 'Wishlist', icon: Heart },
@@ -176,7 +182,13 @@ export default function Navbar() {
               Helpline: +91 84288 55444
             </a>
             <span>|</span>
-            <Link to="/contact" className="hover:text-[var(--color-brand-primary)]">Store Locator</Link>
+            <Link to="/contact" className="hover:text-[var(--color-brand-primary)]">
+              Vellanaipatti, {SHOP_CITY} – {SHOP_PINCODE}
+            </Link>
+            <span>|</span>
+            <a href={MAP_LINK} target="_blank" rel="noopener noreferrer" className="hover:text-[var(--color-brand-primary)]">
+              Get directions
+            </a>
           </div>
         </div>
       </div>
@@ -234,7 +246,7 @@ export default function Navbar() {
                         setSearchQuery(e.target.value);
                         setIsSearchOpen(true);
                       }}
-                      placeholder="Search cakes, brownies, tiramisu..."
+                      placeholder={t.navSearchPlaceholder}
                       className="w-full px-2.5 py-2 text-sm outline-none font-medium text-[var(--color-brand-chocolate)] placeholder:text-[var(--color-brand-muted)] bg-transparent"
                       aria-label="Search products"
                       aria-autocomplete="list"
@@ -521,13 +533,15 @@ export default function Navbar() {
                 )}
               </Link>
 
-              {/* Mobile Quick Theme Toggle */}
-              <div className="sm:hidden flex items-center">
+              {/* Mobile Quick Language & Theme Toggles */}
+              <div className="sm:hidden flex items-center gap-1">
+                <LanguageToggle compact />
                 <ThemeToggle variant="compact" className="text-[var(--color-brand-chocolate)] hover:bg-[var(--color-brand-cream-dark)]" />
               </div>
 
-              {/* Theme Toggle Button & Dropdown (desktop/tablet) */}
-              <div className="hidden sm:flex items-center">
+              {/* Language & Theme Toggle Controls (desktop/tablet) */}
+              <div className="hidden sm:flex items-center gap-1.5">
+                <LanguageToggle />
                 <ThemeToggle variant="desktop" />
               </div>
 
@@ -545,7 +559,7 @@ export default function Navbar() {
                     </span>
                   )}
                 </div>
-                <span className="hidden md:inline text-xs font-bold">Cart</span>
+                <span className="hidden md:inline text-xs font-bold">{t.navCart}</span>
               </Link>
             </div>
           </div>
@@ -629,26 +643,26 @@ export default function Navbar() {
         <div className="hidden sm:block bg-[var(--color-brand-strip-bg)] text-[var(--color-brand-strip-text)] text-xs font-medium overflow-x-auto scrollbar-none border-b border-[var(--color-brand-border)]/40">
           <div className="container-main flex items-center gap-4 sm:gap-5 py-2 whitespace-nowrap">
             <Link to="/shop" className="flex items-center gap-1.5 hover:text-[var(--color-brand-primary)] font-bold">
-              <Menu size={14} /> All Products
+              <Menu size={14} /> {t.navAllProducts}
             </Link>
             <Link to="/shop?sort=bestseller" className="hover:text-[var(--color-brand-primary)] flex items-center gap-1">
-              <Sparkles size={12} className="text-[var(--color-brand-primary)]" /> Best Sellers
+              <Sparkles size={12} className="text-[var(--color-brand-primary)]" /> {t.menuBestsellersOnly}
             </Link>
 
             <Link to="/shop?category=cakes" className="hover:text-[var(--color-brand-primary)]">
-              Signature Cakes
+              {CATEGORY_LABELS.cakes[language]}
             </Link>
             <Link to="/shop?category=brownies" className="hover:text-[var(--color-brand-primary)]">
-              Fudgy Brownies
+              {CATEGORY_LABELS.brownies[language]}
             </Link>
             <Link to="/shop?category=tiramisu-desserts" className="hover:text-[var(--color-brand-primary)]">
-              Italian Tiramisu
+              {CATEGORY_LABELS['tiramisu-desserts'][language]}
             </Link>
             <Link to="/shop?category=mini-jar-cakes" className="hover:text-[var(--color-brand-primary)]">
-              Jar Cakes
+              {CATEGORY_LABELS['mini-jar-cakes'][language]}
             </Link>
             <Link to="/shop?category=tea-cakes-pies" className="hover:text-[var(--color-brand-primary)]">
-              Tea Cakes
+              {CATEGORY_LABELS['tea-cakes-pies'][language]}
             </Link>
             <Link to="/about" className="hover:text-[var(--color-brand-primary)]">
               Our Story
@@ -826,7 +840,11 @@ export default function Navbar() {
 
         {/* Drawer Footer */}
         <div className="p-4 border-t border-[var(--color-brand-border)] bg-[var(--color-brand-surface-elevated)] space-y-3">
-          {/* Mobile Theme Switcher */}
+          {/* Mobile Language & Theme Switchers */}
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-xs font-bold text-[var(--color-brand-chocolate)]">Language / மொழி</span>
+            <LanguageToggle />
+          </div>
           <ThemeToggle variant="mobile" />
 
           {user ? (

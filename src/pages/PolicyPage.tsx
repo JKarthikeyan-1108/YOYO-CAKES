@@ -1,5 +1,6 @@
 import { useLocation, Link } from 'react-router-dom';
 import { ShieldCheck, FileText, Store, RefreshCw, AlertCircle } from 'lucide-react';
+import { SHOP_NAME, SHOP_ADDRESS } from '@/config/addresses';
 
 interface PolicyData {
   title: string;
@@ -69,8 +70,8 @@ const POLICIES: Record<string, PolicyData> = {
         body: 'All orders are prepared fresh at our patisserie kitchens and packaged in premium celebratory carry-boxes ready for counter pickup with zero handling or collection charges.',
       },
       {
-        heading: '2. Kitchen Pickup Locations',
-        body: 'You can choose between Anna Nagar Central Kitchen (14/2 2nd Ave), T. Nagar Patisserie Studio (45 Venkatnarayana Rd), or Coimbatore Counter (72 DB Rd, RS Puram) during checkout.',
+        heading: '2. Kitchen Pickup Location',
+        body: `All fresh orders are available for direct counter collection at ${SHOP_NAME}, ${SHOP_ADDRESS}.`,
       },
       {
         heading: '3. Preparation Timelines & Daily Batches',
@@ -93,8 +94,8 @@ const POLICIES: Record<string, PolicyData> = {
         body: 'All orders are prepared fresh at our patisserie kitchens and packaged in premium celebratory carry-boxes ready for counter pickup with zero handling or collection charges.',
       },
       {
-        heading: '2. Kitchen Pickup Locations',
-        body: 'You can choose between Anna Nagar Central Kitchen (14/2 2nd Ave), T. Nagar Patisserie Studio (45 Venkatnarayana Rd), or Coimbatore Counter (72 DB Rd, RS Puram) during checkout.',
+        heading: '2. Kitchen Pickup Location',
+        body: `All fresh orders are available for direct counter collection at ${SHOP_NAME}, ${SHOP_ADDRESS}.`,
       },
       {
         heading: '3. Preparation Timelines & Daily Batches',

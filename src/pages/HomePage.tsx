@@ -9,8 +9,6 @@ import {
   Phone, 
   Sparkles, 
   Flame, 
-  MapPin, 
-  CheckCircle2,
   ChevronLeft,
   ChevronRight,
   ChevronDown,
@@ -18,18 +16,23 @@ import {
   Plus,
   Eye,
   Gift,
-  Zap,
   RotateCcw,
   Store,
   Award,
-  MessageCircle
+  MessageCircle,
+  Tag
 } from 'lucide-react';
 import ProductCard from '@/components/product/ProductCard';
 import { CATEGORIES, formatPrice, type Product } from '@/data/products';
+import { getActiveValidOffers } from '@/config/offers';
 import { useProductStore } from '@/stores/productStore';
 import { useCartStore } from '@/stores/cartStore';
 import { triggerHaptic } from '@/services/mobileService';
 import toast from 'react-hot-toast';
+import ShopLocationCard from '@/components/common/ShopLocationCard';
+import { SHOP_NAME, SHOP_ADDRESS, SHOP_CITY, MAP_LINK } from '@/config/addresses';
+import { useLanguageStore } from '@/stores/languageStore';
+import { CATEGORY_LABELS } from '@/i18n/translations';
 
 // 5-in-1 Chocolate Dream Cake Layer Anatomy
 const DREAM_CAKE_LAYERS = [
@@ -299,6 +302,8 @@ export default function HomePage() {
 
   const activeLayer = DREAM_CAKE_LAYERS.find((l) => l.level === activeLayerLevel) || DREAM_CAKE_LAYERS[1];
   const currentHero = heroItems[heroIndex];
+  const activeOffers = useMemo(() => getActiveValidOffers(), []);
+  const language = useLanguageStore((s) => s.language);
 
   return (
     <div className="bg-[var(--color-brand-cream)] text-[var(--color-brand-chocolate)] min-h-screen">
@@ -341,7 +346,7 @@ export default function HomePage() {
                 />
               </div>
               <span className="text-[10px] font-bold text-[var(--color-brand-chocolate)] group-hover:text-[var(--color-brand-primary)] transition-colors leading-tight line-clamp-1">
-                {cat.name}
+                {CATEGORY_LABELS[cat.slug]?.[language] || cat.name}
               </span>
             </Link>
           ))}
@@ -501,6 +506,68 @@ export default function HomePage() {
           </div>
         </div>
       </section>
+
+      {/* ============================================================== */}
+      {/* 2B. CURRENTLY VALID OFFERS BANNER */}
+      {/* ============================================================== */}
+      {activeOffers.length > 0 && (
+        <section className="bg-[var(--color-brand-surface)] border-t border-[var(--color-brand-border)] py-5">
+          <div className="container-main">
+            <div className="rounded-2xl bg-[var(--color-brand-surface-elevated)] border border-[var(--color-brand-border)] p-4 sm:p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-4 shadow-2xs">
+              <div className="flex items-start sm:items-center gap-3">
+                <div className="w-10 h-10 rounded-xl bg-[var(--color-brand-primary)]/15 text-[var(--color-brand-primary-dark)] dark:text-[var(--color-brand-primary)] flex items-center justify-center flex-shrink-0">
+                  <Tag size={18} />
+                </div>
+                <div>
+                  <div className="flex items-center gap-2">
+                    <span className="text-[10px] font-extrabold uppercase tracking-wider text-[var(--color-brand-primary-dark)] dark:text-[var(--color-brand-primary)]">
+                      Active Bakery Offers
+                    </span>
+                    <span className="text-[10px] text-[var(--color-brand-muted)]">• One code per order</span>
+                  </div>
+                  <p className="text-xs sm:text-sm font-bold text-[var(--color-brand-chocolate)]">
+                    Tap any promo code below to copy and save at checkout
+                  </p>
+                </div>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2">
+                {activeOffers.map((offer) => (
+                  <button
+                    key={offer.code}
+                    type="button"
+                    onClick={() => {
+                      triggerHaptic('light');
+                      if (navigator.clipboard) {
+                        void navigator.clipboard.writeText(offer.code);
+                      }
+                      toast.success(`Copied ${offer.code}! Apply in your cart.`);
+                    }}
+                    className="group flex items-center gap-2 px-3 py-2 rounded-xl bg-[var(--color-brand-surface)] border border-[var(--color-brand-border)] hover:border-[var(--color-brand-primary)] transition-all text-left cursor-pointer shadow-2xs"
+                    title={`Copy ${offer.code}`}
+                  >
+                    <span className="font-mono text-xs font-extrabold text-[var(--color-brand-primary-dark)] dark:text-[var(--color-brand-primary)]">
+                      {offer.code}
+                    </span>
+                    <span className="text-[11px] text-[var(--color-brand-muted)]">
+                      {offer.discountPercentage === 100 && offer.maxDiscount
+                        ? `₹${offer.maxDiscount} OFF`
+                        : `${offer.discountPercentage}% OFF`}
+                      {offer.minOrderAmount > 0 ? ` • Min ₹${offer.minOrderAmount}` : ''}
+                    </span>
+                  </button>
+                ))}
+                <Link
+                  to="/cart"
+                  className="px-3.5 py-2 rounded-xl bg-[var(--color-brand-chocolate)] text-[var(--color-brand-cream)] text-xs font-bold hover:opacity-90 transition-opacity"
+                >
+                  Apply in Cart →
+                </Link>
+              </div>
+            </div>
+          </div>
+        </section>
+      )}
 
       {/* ============================================================== */}
       {/* 3. INTERACTIVE 5-IN-1 DREAM CAKE "TAP TO CRACK" EXPERIENCE */}
@@ -823,15 +890,14 @@ export default function HomePage() {
               <span>Direct Kitchen Pickup & Counter Orders</span>
             </span>
             <h2 className="font-heading text-2xl sm:text-3xl font-extrabold text-[var(--color-brand-chocolate)] tracking-tight">
-              Fresh Daily Baking Schedule & Kitchens
+              Fresh Daily Baking Schedule &amp; Shop Pickup
             </h2>
             <p className="text-xs sm:text-sm text-[var(--color-brand-muted)] mt-1.5">
-              Order your favorite cakes and desserts online and collect them freshly packaged straight from our patisserie kitchen counters.
+              Order your favorite cakes and desserts online and collect them freshly packaged straight from our bakery counter.
             </p>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4 sm:gap-6 mb-8">
-            {/* Kitchen 1: Anna Nagar */}
+          <div className="mb-8">
             <div className="p-6 rounded-3xl bg-[var(--color-brand-surface)] border border-[var(--color-brand-border)] shadow-xs hover:border-[var(--color-brand-primary)]/40 transition-all">
               <div className="flex items-start justify-between gap-3 mb-3">
                 <div className="flex items-center gap-2.5">
@@ -840,10 +906,10 @@ export default function HomePage() {
                   </div>
                   <div>
                     <h3 className="font-heading font-black text-base text-[var(--color-brand-chocolate)]">
-                      Anna Nagar Central Kitchen
+                      {SHOP_NAME}
                     </h3>
                     <p className="text-[11px] font-bold text-[var(--color-brand-primary)]">
-                      Main Production & Master Chef Studio
+                      Official Bakery Shop &amp; Pickup Counter
                     </p>
                   </div>
                 </div>
@@ -852,53 +918,25 @@ export default function HomePage() {
                 </span>
               </div>
               <p className="text-xs text-[var(--color-brand-muted)] mb-3 leading-relaxed">
-                14/2, 2nd Ave, Anna Nagar, Chennai – 600040. Full live cake counter, custom celebration orders, and fresh tasting.
+                {SHOP_ADDRESS}. Full live cake counter, custom celebration orders, and fresh batch pickup.
               </p>
-              <div className="flex flex-wrap items-center gap-3 pt-3 border-t border-[var(--color-brand-border)]/60 text-xs">
+              <div className="flex flex-wrap items-center gap-4 pt-3 border-t border-[var(--color-brand-border)]/60 text-xs">
                 <span className="flex items-center gap-1 text-[var(--color-brand-chocolate)] font-semibold">
                   <Clock size={13} className="text-[var(--color-brand-primary)]" /> 9:00 AM – 10:30 PM
                 </span>
                 <a
+                  href={MAP_LINK}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1 font-bold text-[var(--color-brand-primary-dark)] dark:text-[var(--color-brand-primary)] hover:underline"
+                >
+                  Get directions
+                </a>
+                <a
                   href="tel:+918428855444"
                   className="ml-auto inline-flex items-center gap-1 font-bold text-[var(--color-brand-primary-dark)] dark:text-[var(--color-brand-primary)] hover:underline"
                 >
-                  <Phone size={12} /> Call Kitchen
-                </a>
-              </div>
-            </div>
-
-            {/* Kitchen 2: T. Nagar */}
-            <div className="p-6 rounded-3xl bg-[var(--color-brand-surface)] border border-[var(--color-brand-border)] shadow-xs hover:border-[var(--color-brand-primary)]/40 transition-all">
-              <div className="flex items-start justify-between gap-3 mb-3">
-                <div className="flex items-center gap-2.5">
-                  <div className="w-10 h-10 rounded-2xl bg-amber-500/10 text-amber-700 dark:text-amber-400 flex items-center justify-center flex-shrink-0">
-                    <Store size={20} />
-                  </div>
-                  <div>
-                    <h3 className="font-heading font-black text-base text-[var(--color-brand-chocolate)]">
-                      T. Nagar Patisserie Hub
-                    </h3>
-                    <p className="text-[11px] font-bold text-[var(--color-brand-primary)]">
-                      Quick Pickup & Dessert Bar
-                    </p>
-                  </div>
-                </div>
-                <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border border-emerald-500/30">
-                  Open Now
-                </span>
-              </div>
-              <p className="text-xs text-[var(--color-brand-muted)] mb-3 leading-relaxed">
-                28, South Usman Road, T. Nagar, Chennai – 600017. Fast takeaway station for Dream Cakes, Brownies & Mini Jars.
-              </p>
-              <div className="flex flex-wrap items-center gap-3 pt-3 border-t border-[var(--color-brand-border)]/60 text-xs">
-                <span className="flex items-center gap-1 text-[var(--color-brand-chocolate)] font-semibold">
-                  <Clock size={13} className="text-[var(--color-brand-primary)]" /> 9:30 AM – 11:00 PM
-                </span>
-                <a
-                  href="tel:+916379603744"
-                  className="ml-auto inline-flex items-center gap-1 font-bold text-[var(--color-brand-primary-dark)] dark:text-[var(--color-brand-primary)] hover:underline"
-                >
-                  <Phone size={12} /> Call Kitchen
+                  <Phone size={12} /> Call Shop
                 </a>
               </div>
             </div>
@@ -925,6 +963,11 @@ export default function HomePage() {
             >
               Pre-Order Fresh Batch
             </Link>
+          </div>
+
+          {/* Single-Shop Map, Directions & Straight-Line Distance Check */}
+          <div className="mt-8">
+            <ShopLocationCard />
           </div>
         </div>
       </section>
@@ -1063,7 +1106,7 @@ export default function HomePage() {
               The YOYO Patisserie Standard
             </h2>
             <p className="text-xs sm:text-sm text-[var(--color-brand-muted)] mt-2">
-              Every creation is freshly baked in small batches in our dedicated eggless kitchens in Chennai, using pure Belgian chocolate and slow-churned dairy butter.
+              Every creation is freshly baked in small batches in our dedicated eggless kitchen in {SHOP_CITY}, using pure Belgian chocolate and slow-churned dairy butter.
             </p>
           </div>
 
@@ -1092,7 +1135,7 @@ export default function HomePage() {
                 icon: '✨',
                 title: 'Small Batch Baking',
                 subtitle: 'Fresh Daily Batches',
-                desc: 'Crafted daily at our Anna Nagar & T. Nagar kitchens for supreme moisture and silken crumb.'
+                desc: `Crafted daily at our ${SHOP_CITY} bakery kitchen for supreme moisture and silken crumb.`
               }
             ].map((pillar, idx) => (
               <div
@@ -1139,7 +1182,7 @@ export default function HomePage() {
                     ✨ 100% Eggless Certified
                   </span>
                   <span className="flex items-center gap-1 bg-white/10 px-2.5 py-1 rounded-lg border border-white/10">
-                    📍 Anna Nagar & T. Nagar
+                    📍 Vellanaipatti, {SHOP_CITY}
                   </span>
                 </div>
               </div>

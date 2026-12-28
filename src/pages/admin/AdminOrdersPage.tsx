@@ -37,6 +37,7 @@ import {
 } from '@/lib/orders';
 import { formatPrice } from '@/data/products';
 import { triggerHaptic } from '@/services/mobileService';
+import { useAuthStore } from '@/stores/authStore';
 
 function playNewOrderChime() {
   try {
@@ -103,7 +104,12 @@ export default function AdminOrdersPage() {
   const loadOrders = useCallback(async () => {
     setLoading(true);
     try {
-      const list = await getAllOrders();
+      const { user, isAdmin } = useAuthStore.getState();
+      const list = await getAllOrders({
+        uid: user?.uid,
+        email: user?.email,
+        isAdmin,
+      });
       setOrders(list);
       prevOrderCountRef.current = list.length;
       toast.success('Orders refreshed');

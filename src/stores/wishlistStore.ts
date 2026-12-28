@@ -17,7 +17,7 @@ interface WishlistState {
 }
 
 const syncCurrentWishlistToFirestore = (productIds: string[]) => {
-  const user = auth.currentUser;
+  const user = auth?.currentUser;
   if (!user) return;
   syncWishlistToFirestore(user.uid, productIds).catch((err) =>
     console.warn('Wishlist sync failed:', err)

@@ -43,6 +43,7 @@ import {
   type UserSettings,
 } from '@/services/firestoreService';
 import { addCustomerReview } from '@/services/reviewService';
+import { SHOP_NAME, SHOP_ADDRESS, SHOP_CITY, MAP_LINK } from '@/config/addresses';
 import { formatPrice } from '@/data/products';
 import toast from 'react-hot-toast';
 import { triggerHaptic } from '@/services/mobileService';
@@ -143,7 +144,7 @@ export default function AccountPage() {
       productName: firstItem?.name || '5-in-1 Chocolate Dream Cake',
       productId: firstItem?.id || 'cake-001',
       category: 'cakes',
-      location: reviewOrder.customer.address || 'Chennai',
+      location: reviewOrder.customer.address || SHOP_CITY,
       verified: true,
       status: 'pending',
     });
@@ -156,18 +157,23 @@ export default function AccountPage() {
     async function loadData() {
       if (!user) return;
 
-      // 1. Load orders
-      const all = await getAllOrders();
-      if (user.email) {
+      // 1. Load only the signed-in / OTP-verified customer's own orders (or all if admin)
+      const all = await getAllOrders({
+        uid: user.uid,
+        phoneNumber: user.phoneNumber,
+        email: user.email,
+        isAdmin,
+      });
+      if (isAdmin) {
+        setOrders(all);
+      } else {
         setOrders(
           all.filter(
             (o) =>
-              (o.userId && o.userId === user.uid) ||
-              o.customer.email.toLowerCase() === user.email?.toLowerCase()
+              o.userId === user.uid ||
+              (user.phoneNumber && o.verifiedPhone === user.phoneNumber)
           )
         );
-      } else {
-        setOrders(all);
       }
 
       // 2. Load addresses
@@ -190,7 +196,7 @@ export default function AccountPage() {
     }
 
     loadData();
-  }, [user]);
+  }, [user, isAdmin]);
 
   // Filtered orders
   const filteredOrders = useMemo(() => {
@@ -918,7 +924,7 @@ export default function AccountPage() {
               Bakery Customer Service & Support
             </h2>
             <p className="text-xs text-gray-500 mb-6">
-              Connect directly with our head master bakers in Chennai for custom cake requests or order questions.
+              Connect directly with our head master bakers in {SHOP_CITY} for custom cake requests or order questions.
             </p>
 
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-8">
@@ -969,10 +975,19 @@ export default function AccountPage() {
 
             <div className="p-5 rounded-xl bg-gray-50 border border-gray-200 text-xs text-gray-600 space-y-2">
               <div className="font-bold text-sm text-[#0F1111] mb-1">
-                YOYO CAKES Central Kitchen & Store Locations
+                {SHOP_NAME} Bakery Shop &amp; Pickup Counter
               </div>
-              <p>📍 Central Bakery Kitchen: 14/2, 2nd Avenue, Anna Nagar, Chennai – 600040</p>
-              <p>📍 Pickup Hub: G-12, Usman Road, T. Nagar, Chennai – 600017</p>
+              <p>📍 {SHOP_ADDRESS}</p>
+              <p>
+                <a
+                  href={MAP_LINK}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1 font-bold text-[#007185] hover:underline"
+                >
+                  <ExternalLink size={12} /> Get directions
+                </a>
+              </p>
               <p>⏰ Kitchen Baking Hours: Monday – Sunday: 9:00 AM – 11:30 PM</p>
             </div>
           </div>

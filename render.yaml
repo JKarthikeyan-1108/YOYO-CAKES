@@ -1,6 +1,6 @@
 # Render Deployment Blueprint for YOYO CAKES
 # Production Architecture:
-# - Frontend: React + TypeScript + Vite (Hosted on Vercel)
+# - Frontend: React + TypeScript + Vite (Hosted on Vercel with `/api/*` proxy)
 # - Backend: Node.js + Express + TypeScript API (Hosted on Render)
 services:
   # Node.js + Express Backend API
@@ -9,8 +9,10 @@ services:
     runtime: node
     plan: free
     region: singapore
-    buildCommand: npm --prefix server install && npm --prefix server run build
+    # Include devDependencies so TypeScript (`tsc`) compiles even when NODE_ENV=production
+    buildCommand: npm --prefix server install --include=dev && npm --prefix server run build
     startCommand: npm --prefix server start
+    healthCheckPath: /api/health
     envVars:
       - key: NODE_ENV
         value: production
@@ -20,6 +22,8 @@ services:
         sync: false
       - key: FIREBASE_PROJECT_ID
         value: yoyo-c46c3
+      - key: FIREBASE_DATABASE_URL
+        value: https://yoyo-c46c3-default-rtdb.firebaseio.com
       - key: FIREBASE_CLIENT_EMAIL
         sync: false
       - key: FIREBASE_PRIVATE_KEY
@@ -30,12 +34,14 @@ services:
         sync: false
       - key: RAZORPAY_KEY_SECRET
         sync: false
+      - key: RAZORPAY_WEBHOOK_SECRET
+        sync: false
 
   # Static Web Service (Optional fallback / staging mirror)
   - type: web
     name: yoyo-cakes-web
     runtime: static
-    buildCommand: npm run build
+    buildCommand: npm install --include=dev && npm run build
     staticPublishPath: ./dist
     routes:
       - type: rewrite

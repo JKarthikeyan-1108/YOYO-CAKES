@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { HelpCircle, Phone } from 'lucide-react';
 import { Link } from 'react-router-dom';
+import { SHOP_NAME, SHOP_ADDRESS } from '@/config/addresses';
 
 interface FAQItem {
   q: string;
@@ -16,8 +17,8 @@ const FAQS: FAQItem[] = [
   },
   {
     category: 'Orders & Fulfillment',
-    q: 'Which kitchen counters can I collect my order from?',
-    a: 'You can collect your fresh treats from Anna Nagar Central Kitchen (14/2, 2nd Ave, Chennai), T. Nagar Patisserie Studio (45, Venkatnarayana Rd, Chennai), or our Coimbatore Kitchen Counter (72, DB Road, RS Puram). Counters are open daily from 9:00 AM to 10:30 PM.',
+    q: 'Where can I collect my order from?',
+    a: `You can collect your fresh treats from ${SHOP_NAME} at ${SHOP_ADDRESS}. The pickup counter is open daily from 9:00 AM to 10:30 PM.`,
   },
   {
     category: 'Dessert Care & Shelf Life',

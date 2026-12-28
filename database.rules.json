@@ -31,8 +31,11 @@
       }
     },
     "orders": {
-      ".read": "auth != null",
-      ".write": "auth != null"
+      ".read": "auth != null && (auth.token.admin === true || auth.token.email === 'admin@yoyocakes.com')",
+      "$orderId": {
+        ".read": "auth != null && (data.child('userId').val() === auth.uid || (auth.token.phone_number != null && data.child('verifiedPhone').val() === auth.token.phone_number) || auth.token.admin === true || auth.token.email === 'admin@yoyocakes.com')",
+        ".write": "auth != null && ((newData.exists() && newData.child('userId').val() === auth.uid && (!data.exists() || data.child('userId').val() === auth.uid)) || auth.token.admin === true || auth.token.email === 'admin@yoyocakes.com')"
+      }
     }
   }
 }

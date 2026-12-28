@@ -1,21 +1,37 @@
 import * as admin from 'firebase-admin';
 import * as path from 'path';
 import * as fs from 'fs';
+import { getSeedCouponDocuments } from './config/offers';
+import {
+  SHOP_NAME,
+  SHOP_ADDRESS,
+  SHOP_LOCATION,
+  SHOP_PINCODE,
+  MAP_LINK,
+} from './config/addresses';
 
 const serviceAccountPath = path.resolve(__dirname, '../serviceAccountKey.json');
 
 if (!admin.apps.length) {
   if (fs.existsSync(serviceAccountPath)) {
-    const serviceAccount = JSON.parse(fs.readFileSync(serviceAccountPath, 'utf8'));
-    admin.initializeApp({
-      credential: admin.credential.cert(serviceAccount),
-      databaseURL: 'https://yoyo-c46c3-default-rtdb.firebaseio.com',
-      projectId: 'yoyo-c46c3',
-    });
+    try {
+      const serviceAccount = JSON.parse(fs.readFileSync(serviceAccountPath, 'utf8'));
+      admin.initializeApp({
+        credential: admin.credential.cert(serviceAccount),
+        databaseURL: process.env.FIREBASE_DATABASE_URL || 'https://yoyo-c46c3-default-rtdb.firebaseio.com',
+        projectId: serviceAccount.project_id || process.env.FIREBASE_PROJECT_ID || 'yoyo-c46c3',
+      });
+    } catch (err) {
+      console.warn('Failed reading local serviceAccountKey.json, falling back to default credentials:', err);
+      admin.initializeApp({
+        projectId: process.env.FIREBASE_PROJECT_ID || 'yoyo-c46c3',
+        databaseURL: process.env.FIREBASE_DATABASE_URL || 'https://yoyo-c46c3-default-rtdb.firebaseio.com',
+      });
+    }
   } else {
     admin.initializeApp({
       projectId: process.env.FIREBASE_PROJECT_ID || 'yoyo-c46c3',
-      databaseURL: 'https://yoyo-c46c3-default-rtdb.firebaseio.com',
+      databaseURL: process.env.FIREBASE_DATABASE_URL || 'https://yoyo-c46c3-default-rtdb.firebaseio.com',
     });
   }
 }
@@ -84,17 +100,29 @@ export async function seed(): Promise<void> {
   }
   await rtdb.ref('products').set(productsObj);
 
-  await rtdb.ref('coupons/coupon-yoyo10').set({
-    id: 'coupon-yoyo10',
-    code: 'YOYO10',
-    discountPercentage: 10,
-    minOrderAmount: 200,
-    active: true,
+  const coupons = getSeedCouponDocuments();
+  const couponsObj: Record<string, any> = {};
+  for (const coupon of coupons) {
+    couponsObj[coupon.id] = {
+      ...coupon,
+      updatedAt: new Date().toISOString(),
+    };
+  }
+  await rtdb.ref('coupons').set(couponsObj);
+
+  await rtdb.ref('businessSettings/delivery').set({
+    storeName: SHOP_NAME,
+    storeAddress: SHOP_ADDRESS,
+    pickupAddress: SHOP_ADDRESS,
+    pincode: SHOP_PINCODE,
+    latitude: SHOP_LOCATION.lat,
+    longitude: SHOP_LOCATION.lng,
+    mapLink: MAP_LINK,
     updatedAt: new Date().toISOString(),
   });
 
   console.log(
-    `✅ Realtime Database successfully seeded with ${CATEGORIES.length} categories, ${PRODUCTS.length} products with integer paise, and coupon YOYO10!`
+    `✅ Realtime Database successfully seeded with ${CATEGORIES.length} categories, ${PRODUCTS.length} products with integer paise, and ${coupons.length} promo offers!`
   );
 
   // 2. Cloud Firestore sync (if database exists)
@@ -125,14 +153,27 @@ export async function seed(): Promise<void> {
       );
     }
 
+    for (const coupon of coupons) {
+      batch.set(
+        db.collection('coupons').doc(coupon.id),
+        {
+          ...coupon,
+          updatedAt: new Date().toISOString(),
+        },
+        { merge: true }
+      );
+    }
+
     batch.set(
-      db.collection('coupons').doc('coupon-yoyo10'),
+      db.collection('businessSettings').doc('delivery'),
       {
-        id: 'coupon-yoyo10',
-        code: 'YOYO10',
-        discountPercentage: 10,
-        minOrderAmount: 200,
-        active: true,
+        storeName: SHOP_NAME,
+        storeAddress: SHOP_ADDRESS,
+        pickupAddress: SHOP_ADDRESS,
+        pincode: SHOP_PINCODE,
+        latitude: SHOP_LOCATION.lat,
+        longitude: SHOP_LOCATION.lng,
+        mapLink: MAP_LINK,
         updatedAt: new Date().toISOString(),
       },
       { merge: true }

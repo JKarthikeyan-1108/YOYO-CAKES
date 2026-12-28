@@ -14,7 +14,7 @@ export interface RazorpayOptions {
   name: string;
   description: string;
   image?: string;
-  order_id?: string;
+  order_id: string;
   prefill?: {
     name?: string;
     email?: string;
@@ -32,8 +32,8 @@ export interface RazorpayOptions {
 
 export interface RazorpayPaymentSuccessResponse {
   razorpay_payment_id: string;
-  razorpay_order_id?: string;
-  razorpay_signature?: string;
+  razorpay_order_id: string;
+  razorpay_signature: string;
 }
 
 export async function loadRazorpayScript(): Promise<boolean> {
@@ -50,88 +50,102 @@ export async function loadRazorpayScript(): Promise<boolean> {
   });
 }
 
-export const RAZORPAY_TEST_KEY_ID =
-  import.meta.env.VITE_RAZORPAY_KEY_ID || 'rzp_test_TqdFLu86McgUpk';
+export const RAZORPAY_TEST_KEY_ID = (
+  import.meta.env.VITE_RAZORPAY_KEY_ID || ''
+).trim();
 
 export async function openRazorpayCheckout({
-  amount,
+  amountPaise,
+  razorpayOrderId,
+  keyId,
   orderId,
   customerName,
   customerEmail,
   customerPhone,
   onSuccess,
   onDismiss,
+  onError,
 }: {
-  amount: number;
+  amountPaise: number;
+  razorpayOrderId: string;
+  keyId?: string;
   orderId: string;
   customerName: string;
   customerEmail: string;
   customerPhone: string;
   onSuccess: (response: RazorpayPaymentSuccessResponse) => void;
   onDismiss?: () => void;
+  onError?: (message: string) => void;
 }): Promise<void> {
+  if (!razorpayOrderId || !Number.isInteger(amountPaise) || amountPaise <= 0) {
+    triggerHaptic('error');
+    onError?.('Invalid server payment order. Please retry checkout.');
+    return;
+  }
+
+  const activeKey = (keyId || RAZORPAY_TEST_KEY_ID).trim();
+
+  if (!activeKey) {
+    triggerHaptic('error');
+    onError?.('Razorpay public key is not configured (VITE_RAZORPAY_KEY_ID / server RAZORPAY_KEY_ID). Select "Pay at Kitchen Counter on Collection" to complete your order.');
+    return;
+  }
+
   const isLoaded = await loadRazorpayScript();
-  const activeKey = RAZORPAY_TEST_KEY_ID;
 
   // Sanitize Indian phone number (10 digits) for Razorpay checkout prefill
   const digits = (customerPhone || '').replace(/\D/g, '');
   const cleanPhone = digits.length >= 10 ? digits.slice(-10) : digits;
 
-  if (isLoaded && window.Razorpay && activeKey) {
-    try {
-      const options: RazorpayOptions = {
-        key: activeKey,
-        amount: Math.round(amount * 100), // in paise
-        currency: 'INR',
-        name: 'YOYO CAKES',
-        description: `Order #${orderId} — Artisanal Bakery`,
-        image: '/images/logo.png',
-        theme: {
-          color: '#7F5643',
-        },
-        prefill: {
-          name: customerName,
-          email: customerEmail,
-          contact: cleanPhone || customerPhone,
-        },
-        notes: {
-          orderId,
-          businessName: 'YOYO CAKES',
-        },
-        handler: (response: RazorpayPaymentSuccessResponse) => {
-          triggerHaptic('success');
-          onSuccess(response);
-        },
-        modal: {
-          ondismiss: () => {
-            triggerHaptic('warning');
-            if (onDismiss) onDismiss();
-          },
-        },
-      };
-
-      const rzp = new window.Razorpay(options);
-      rzp.on('payment.failed', (response: any) => {
-        console.warn('Payment failed:', response.error);
-        triggerHaptic('error');
-        if (onDismiss) onDismiss();
-      });
-      rzp.open();
-      return;
-    } catch (err) {
-      console.warn('Error launching Razorpay modal, falling back to simulator:', err);
-    }
+  if (!isLoaded || !window.Razorpay) {
+    triggerHaptic('error');
+    onError?.('Unable to load Razorpay Checkout gateway. Please check your connection or pay at the kitchen counter.');
+    return;
   }
 
-  // Graceful test simulator for automated tests or environments where external scripts are blocked
-  console.info('Razorpay test mode: simulated verification flow');
-  setTimeout(() => {
-    triggerHaptic('success');
-    onSuccess({
-      razorpay_payment_id: `pay_test_${Math.random().toString(36).substring(2, 10)}`,
-      razorpay_order_id: `order_test_${orderId}`,
-      razorpay_signature: `sig_test_${Math.random().toString(36).substring(2, 15)}`,
-    });
-  }, 1000);
-}
+  try {
+    const options: RazorpayOptions = {
+      key: activeKey,
+      amount: amountPaise,
+      currency: 'INR',
+      order_id: razorpayOrderId,
+      name: 'YOYO CAKES',
+      description: `Order #${orderId} — Artisanal Bakery`,
+      image: '/images/logo.png',
+      theme: {
+        color: '#7F5643',
+      },
+      prefill: {
+        name: customerName,
+        email: customerEmail,
+        contact: cleanPhone || customerPhone,
+      },
+      notes: {
+        orderId,
+        businessName: 'YOYO CAKES',
+      },
+      handler: (response: RazorpayPaymentSuccessResponse) => {
+        triggerHaptic('success');
+        onSuccess(response);
+      },
+      modal: {
+        ondismiss: () => {
+          triggerHaptic('warning');
+          onDismiss?.();
+        },
+      },
+    };
 
+    const rzp = new window.Razorpay(options);
+    rzp.on('payment.failed', (response: any) => {
+      console.warn('Payment failed:', response?.error);
+      triggerHaptic('error');
+      onError?.(response?.error?.description || 'Payment failed. Please try again.');
+    });
+    rzp.open();
+  } catch (err: any) {
+    console.warn('Error launching Razorpay modal:', err);
+    triggerHaptic('error');
+    onError?.(err?.message || 'Unable to launch Razorpay payment window.');
+  }
+}

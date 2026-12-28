@@ -3,29 +3,97 @@ import * as admin from 'firebase-admin';
 import * as crypto from 'crypto';
 import * as path from 'path';
 import * as fs from 'fs';
+import { findCanonicalProduct } from './data/catalog';
+import { PROMO_OFFERS, evaluatePromoOffer, type PromoOffer } from './config/offers';
 
 const serviceAccountPath = path.resolve(__dirname, '../serviceAccountKey.json');
 
 if (!admin.apps.length) {
   if (fs.existsSync(serviceAccountPath)) {
-    const serviceAccount = JSON.parse(fs.readFileSync(serviceAccountPath, 'utf8'));
-    admin.initializeApp({
-      credential: admin.credential.cert(serviceAccount),
-      databaseURL: 'https://yoyo-c46c3-default-rtdb.firebaseio.com',
-      projectId: 'yoyo-c46c3',
-    });
+    try {
+      const serviceAccount = JSON.parse(fs.readFileSync(serviceAccountPath, 'utf8'));
+      admin.initializeApp({
+        credential: admin.credential.cert(serviceAccount),
+        databaseURL: process.env.FIREBASE_DATABASE_URL || 'https://yoyo-c46c3-default-rtdb.firebaseio.com',
+        projectId: serviceAccount.project_id || process.env.FIREBASE_PROJECT_ID || 'yoyo-c46c3',
+      });
+    } catch (err) {
+      console.warn('Failed reading local serviceAccountKey.json, falling back to default credentials:', err);
+      admin.initializeApp({
+        databaseURL: process.env.FIREBASE_DATABASE_URL || 'https://yoyo-c46c3-default-rtdb.firebaseio.com',
+      });
+    }
   } else {
     admin.initializeApp({
-      databaseURL: 'https://yoyo-c46c3-default-rtdb.firebaseio.com',
+      databaseURL: process.env.FIREBASE_DATABASE_URL || 'https://yoyo-c46c3-default-rtdb.firebaseio.com',
     });
   }
 }
 
 const db = admin.firestore();
 
+async function resolveCanonicalPrice(productId: string): Promise<{ price: number; name: string; category: string }> {
+  const catalogItem = findCanonicalProduct(productId);
+  try {
+    const snap = await db.collection('products').doc(productId).get();
+    if (snap.exists) {
+      const data = snap.data();
+      if (typeof data?.price === 'number' && data.price > 0) {
+        return {
+          price: data.price,
+          name: data.name || catalogItem?.name || 'Cake Item',
+          category: data.category || catalogItem?.category || 'Cakes',
+        };
+      }
+    }
+  } catch (err) {
+    console.warn(`Product lookup failed for ${productId}:`, err);
+  }
+
+  if (catalogItem) {
+    return {
+      price: catalogItem.price,
+      name: catalogItem.name,
+      category: catalogItem.category,
+    };
+  }
+
+  throw new functions.https.HttpsError('invalid-argument', `Unknown product: ${productId}`);
+}
+
+async function resolveAndValidatePromo(code: string, orderAmount: number) {
+  const normalized = code.trim().toUpperCase();
+  if (/[\s,;+]/.test(normalized)) {
+    return evaluatePromoOffer(undefined, orderAmount, new Date(), normalized);
+  }
+
+  const configMatch = PROMO_OFFERS.find((o) => o.code.toUpperCase() === normalized);
+  let resolvedOffer: PromoOffer | undefined = configMatch;
+
+  try {
+    const snap = await db.collection('coupons').where('code', '==', normalized).limit(1).get();
+    if (!snap.empty) {
+      const data = snap.docs[0].data() as Partial<PromoOffer>;
+      resolvedOffer = {
+        code: (data.code || normalized).toUpperCase(),
+        label: data.label || configMatch?.label || normalized,
+        discountPercentage: data.discountPercentage ?? configMatch?.discountPercentage ?? 0,
+        maxDiscount: data.maxDiscount !== undefined ? data.maxDiscount : (configMatch?.maxDiscount ?? null),
+        minOrderAmount: data.minOrderAmount ?? configMatch?.minOrderAmount ?? 0,
+        startDate: data.startDate || configMatch?.startDate || '2025-01-01',
+        endDate: data.endDate || configMatch?.endDate || '2099-12-31',
+        active: typeof data.active === 'boolean' ? data.active : (configMatch?.active ?? false),
+      };
+    }
+  } catch (err) {
+    console.warn(`Coupon lookup failed for ${normalized}:`, err);
+  }
+
+  return evaluatePromoOffer(resolvedOffer, orderAmount, new Date(), normalized);
+}
+
 // 1. TRUSTED BACKEND OPERATION: ASSIGN ADMIN ROLE
 export const setAdminClaim = functions.https.onCall(async (data, context) => {
-  // Only existing admins or the designated master bootstrap email can assign admin roles
   const callerEmail = context.auth?.token.email;
   const isMasterAdmin = callerEmail === 'admin@yoyocakes.com';
   const hasAdminClaim = context.auth?.token.admin === true;
@@ -44,7 +112,6 @@ export const setAdminClaim = functions.https.onCall(async (data, context) => {
 
   await admin.auth().setCustomUserClaims(targetUid, { admin: Boolean(isAdmin) });
 
-  // Update user document role
   await db.collection('users').doc(targetUid).set(
     {
       role: isAdmin ? 'admin' : 'customer',
@@ -56,31 +123,63 @@ export const setAdminClaim = functions.https.onCall(async (data, context) => {
   return { success: true, message: `Admin claim set to ${isAdmin} for ${targetUid}` };
 });
 
-// 2. TRUSTED BACKEND OPERATION: CREATE RAZORPAY ORDER WITH PAISE ACCURACY
-export const createRazorpayOrder = functions.https.onCall(async (data, _context) => {
-  const { amountPaise, currency = 'INR', receipt } = data;
+// 2. TRUSTED BACKEND OPERATION: CALCULATE SERVER TOTAL & CREATE RAZORPAY ORDER
+export const createRazorpayOrder = functions.https.onCall(async (data, context) => {
+  const { items, couponCode, currency = 'INR', receipt } = data || {};
 
-  if (!amountPaise || amountPaise <= 0) {
-    throw new functions.https.HttpsError('invalid-argument', 'Valid amount in paise is required.');
+  if (!Array.isArray(items) || items.length === 0) {
+    throw new functions.https.HttpsError('invalid-argument', 'Order items are required to compute server total.');
   }
 
-  const razorpayKeyId =
-    process.env.RAZORPAY_KEY_ID || functions.config().razorpay?.key_id || 'rzp_test_TqdFLu86McgUpk';
-  const razorpayKeySecret =
-    process.env.RAZORPAY_KEY_SECRET || functions.config().razorpay?.key_secret || 'C4UeCUB2rlwuLftJ3cbvZtwt';
+  // Secrets must be supplied via environment variables or `firebase functions:config:set` — never hardcoded
+  const razorpayKeyId = (process.env.RAZORPAY_KEY_ID || functions.config().razorpay?.key_id || '').trim();
+  const razorpayKeySecret = (process.env.RAZORPAY_KEY_SECRET || functions.config().razorpay?.key_secret || '').trim();
 
   if (!razorpayKeyId || !razorpayKeySecret) {
-    // If running in development/demo mode without live Razorpay keys, return a test order
-    const testOrderId = `order_test_${Date.now().toString(36)}`;
-    return {
-      id: testOrderId,
-      amount: amountPaise,
-      currency,
-      receipt: receipt || `rcpt_${Date.now()}`,
-      status: 'created',
-      mode: 'test_simulation',
-    };
+    throw new functions.https.HttpsError(
+      'failed-precondition',
+      'Razorpay keys are not configured. Set RAZORPAY_KEY_ID and RAZORPAY_KEY_SECRET via environment variables or `firebase functions:config:set razorpay.key_id="..." razorpay.key_secret="..."`.'
+    );
   }
+
+  let subtotal = 0;
+  const verifiedItems = [];
+
+  for (const item of items) {
+    const qty = Number(item?.quantity);
+    if (!item?.id || !Number.isInteger(qty) || qty <= 0) {
+      throw new functions.https.HttpsError('invalid-argument', 'Each order item requires valid id and positive integer quantity.');
+    }
+    const canonical = await resolveCanonicalPrice(String(item.id));
+    subtotal += canonical.price * qty;
+    verifiedItems.push({
+      id: String(item.id),
+      name: canonical.name,
+      category: canonical.category,
+      price: canonical.price,
+      pricePaise: canonical.price * 100,
+      quantity: qty,
+    });
+  }
+
+  let discount = 0;
+  let appliedCouponCode: string | null = null;
+  if (typeof couponCode === 'string' && couponCode.trim()) {
+    const validation = await resolveAndValidatePromo(couponCode, subtotal);
+    if (!validation.valid) {
+      throw new functions.https.HttpsError('invalid-argument', validation.message);
+    }
+    discount = validation.discount;
+    appliedCouponCode = validation.code;
+  }
+
+  const total = Math.max(0, subtotal - discount);
+  const amountPaise = Math.round(total * 100);
+  if (amountPaise <= 0) {
+    throw new functions.https.HttpsError('invalid-argument', 'Calculated order total must be greater than ₹0.');
+  }
+
+  const orderId = receipt || `YOYO-${Date.now().toString(36).toUpperCase()}`;
 
   try {
     const authHeader = 'Basic ' + Buffer.from(`${razorpayKeyId}:${razorpayKeySecret}`).toString('base64');
@@ -93,7 +192,11 @@ export const createRazorpayOrder = functions.https.onCall(async (data, _context)
       body: JSON.stringify({
         amount: amountPaise,
         currency,
-        receipt: receipt || `rcpt_${Date.now()}`,
+        receipt: orderId,
+        notes: {
+          orderId,
+          couponCode: appliedCouponCode || '',
+        },
       }),
     });
 
@@ -102,8 +205,33 @@ export const createRazorpayOrder = functions.https.onCall(async (data, _context)
       throw new Error(`Razorpay API error: ${errBody}`);
     }
 
-    const orderData = await response.json();
-    return orderData;
+    const rzpOrder = (await response.json()) as { id: string; amount: number; currency: string; status: string };
+
+    await db.collection('paymentIntents').doc(rzpOrder.id).set({
+      orderId,
+      razorpayOrderId: rzpOrder.id,
+      userId: context.auth?.uid || null,
+      verifiedPhone: context.auth?.token?.phone_number || null,
+      items: verifiedItems,
+      subtotal,
+      discount,
+      total,
+      amountPaise,
+      couponCode: appliedCouponCode,
+      createdAt: new Date().toISOString(),
+    });
+
+    return {
+      ...rzpOrder,
+      orderId,
+      razorpayOrderId: rzpOrder.id,
+      keyId: razorpayKeyId,
+      amountPaise,
+      subtotal,
+      discount,
+      total,
+      couponCode: appliedCouponCode,
+    };
   } catch (error: any) {
     throw new functions.https.HttpsError('internal', error.message || 'Razorpay order creation failed.');
   }
@@ -111,7 +239,7 @@ export const createRazorpayOrder = functions.https.onCall(async (data, _context)
 
 // 3. TRUSTED BACKEND OPERATION: VERIFY PAYMENT SIGNATURE
 export const verifyRazorpayPayment = functions.https.onCall(async (data, context) => {
-  const { razorpayOrderId, razorpayPaymentId, razorpaySignature, orderId } = data;
+  const { razorpayOrderId, razorpayPaymentId, razorpaySignature, orderId } = data || {};
 
   if (!razorpayOrderId || !razorpayPaymentId || !razorpaySignature) {
     throw new functions.https.HttpsError(
@@ -120,43 +248,72 @@ export const verifyRazorpayPayment = functions.https.onCall(async (data, context
     );
   }
 
-  const razorpayKeySecret =
-    process.env.RAZORPAY_KEY_SECRET || functions.config().razorpay?.key_secret || 'C4UeCUB2rlwuLftJ3cbvZtwt';
-
-  let isValid = false;
+  // Secrets must be supplied via environment variables or `firebase functions:config:set` — never hardcoded
+  const razorpayKeySecret = (process.env.RAZORPAY_KEY_SECRET || functions.config().razorpay?.key_secret || '').trim();
   if (!razorpayKeySecret) {
-    // In demo environment without configured secret, verify formatted IDs
-    isValid = razorpayPaymentId.startsWith('pay_');
-  } else {
-    const generatedSignature = crypto
-      .createHmac('sha256', razorpayKeySecret)
-      .update(`${razorpayOrderId}|${razorpayPaymentId}`)
-      .digest('hex');
-    isValid = generatedSignature === razorpaySignature;
+    throw new functions.https.HttpsError(
+      'failed-precondition',
+      'Razorpay secret key is not configured on the server. Set RAZORPAY_KEY_SECRET via environment variables or `firebase functions:config:set razorpay.key_secret="..."`.'
+    );
   }
+
+  const expectedSignature = crypto
+    .createHmac('sha256', razorpayKeySecret)
+    .update(`${razorpayOrderId}|${razorpayPaymentId}`)
+    .digest('hex');
+
+  const expectedBuf = Buffer.from(expectedSignature, 'utf8');
+  const providedBuf = Buffer.from(String(razorpaySignature).trim(), 'utf8');
+  const isValid = expectedBuf.length === providedBuf.length && crypto.timingSafeEqual(expectedBuf, providedBuf);
 
   if (!isValid) {
     throw new functions.https.HttpsError('permission-denied', 'Invalid payment signature.');
   }
 
-  // Update order in Firestore
-  if (orderId) {
-    await db.collection('orders').doc(orderId).set(
+  const intentSnap = await db.collection('paymentIntents').doc(razorpayOrderId).get();
+  const intent = intentSnap.exists ? intentSnap.data() : null;
+  const resolvedOrderId = intent?.orderId || orderId;
+
+  const isCallerAdmin =
+    context.auth?.token?.admin === true || context.auth?.token?.email === 'admin@yoyocakes.com';
+  if (intent?.userId && !isCallerAdmin && context.auth?.uid !== intent.userId) {
+    throw new functions.https.HttpsError('permission-denied', 'Cannot verify another customer\'s payment.');
+  }
+
+  if (intent && orderId && intent.orderId !== orderId) {
+    throw new functions.https.HttpsError('invalid-argument', 'Order ID mismatch for payment.');
+  }
+
+  if (resolvedOrderId) {
+    await db.collection('orders').doc(resolvedOrderId).set(
       {
         paymentStatus: 'paid',
         orderStatus: 'confirmed',
         razorpayOrderId,
         razorpayPaymentId,
+        ...(intent?.verifiedPhone || context.auth?.token?.phone_number
+          ? { verifiedPhone: intent?.verifiedPhone || context.auth?.token?.phone_number }
+          : {}),
+        ...(intent
+          ? {
+              subtotal: intent.subtotal,
+              discount: intent.discount,
+              total: intent.total,
+              totalPaise: intent.amountPaise,
+              couponCode: intent.couponCode || null,
+            }
+          : {}),
         updatedAt: new Date().toISOString(),
       },
       { merge: true }
     );
 
-    // Save payment document
-    await db.collection('payments').doc(`pay-${orderId}`).set({
-      id: `pay-${orderId}`,
-      orderId,
-      userId: context.auth?.uid || null,
+    await db.collection('payments').doc(`pay-${resolvedOrderId}`).set({
+      id: `pay-${resolvedOrderId}`,
+      orderId: resolvedOrderId,
+      userId: context.auth?.uid || intent?.userId || null,
+      amount: intent?.total || null,
+      amountPaise: intent?.amountPaise || null,
       razorpayOrderId,
       razorpayPaymentId,
       status: 'captured',
@@ -165,48 +322,24 @@ export const verifyRazorpayPayment = functions.https.onCall(async (data, context
     });
   }
 
-  return { verified: true, orderId };
+  return {
+    verified: true,
+    orderId: resolvedOrderId,
+    subtotal: intent?.subtotal,
+    discount: intent?.discount,
+    total: intent?.total,
+    couponCode: intent?.couponCode || null,
+  };
 });
 
 // 4. TRUSTED BACKEND OPERATION: SERVER-SIDE COUPON VALIDATION
 export const validateCoupon = functions.https.onCall(async (data, _context) => {
-  const { code, orderAmount } = data;
+  const { code, orderAmount } = data || {};
   if (!code) {
     throw new functions.https.HttpsError('invalid-argument', 'Coupon code is required.');
   }
 
-  const normalized = code.trim().toUpperCase();
-  const snap = await db
-    .collection('coupons')
-    .where('code', '==', normalized)
-    .where('active', '==', true)
-    .limit(1)
-    .get();
-
-  if (snap.empty) {
-    return { valid: false, message: 'Invalid or inactive coupon code.' };
-  }
-
-  const coupon = snap.docs[0].data();
-  if (coupon.minOrderAmount && orderAmount < coupon.minOrderAmount) {
-    return {
-      valid: false,
-      message: `Minimum order amount of ₹${coupon.minOrderAmount} required.`,
-    };
-  }
-
-  let discount = Math.round((orderAmount * coupon.discountPercentage) / 100);
-  if (coupon.maxDiscount && discount > coupon.maxDiscount) {
-    discount = coupon.maxDiscount;
-  }
-
-  return {
-    valid: true,
-    code: normalized,
-    discount,
-    discountPercentage: coupon.discountPercentage,
-    message: `${coupon.discountPercentage}% discount applied successfully.`,
-  };
+  return resolveAndValidatePromo(String(code), Number(orderAmount) || 0);
 });
 
 // 5. FIRESTORE TRIGGER: AUDIT ORDER STATUS CHANGES
@@ -239,19 +372,27 @@ export const razorpayWebhook = functions.https.onRequest(async (req, res) => {
     return;
   }
 
-  const webhookSecret =
-    process.env.RAZORPAY_WEBHOOK_SECRET ||
-    functions.config().razorpay?.webhook_secret ||
-    'C4UeCUB2rlwuLftJ3cbvZtwt';
+  // Secrets must be supplied via environment variables or `firebase functions:config:set` — never hardcoded
+  const webhookSecret = (process.env.RAZORPAY_WEBHOOK_SECRET || functions.config().razorpay?.webhook_secret || '').trim();
   const signature = req.headers['x-razorpay-signature'] as string;
 
-  // Verify webhook signature using HMAC SHA256 with webhookSecret
+  if (!webhookSecret) {
+    res.status(503).send('Webhook secret is not configured on the server.');
+    return;
+  }
+  if (!signature) {
+    res.status(400).send('Webhook signature header missing');
+    return;
+  }
+
   const expectedSignature = crypto
     .createHmac('sha256', webhookSecret)
     .update(JSON.stringify(req.body))
     .digest('hex');
 
-  if (signature && signature !== expectedSignature) {
+  const expectedBuf = Buffer.from(expectedSignature, 'utf8');
+  const providedBuf = Buffer.from(signature, 'utf8');
+  if (expectedBuf.length !== providedBuf.length || !crypto.timingSafeEqual(expectedBuf, providedBuf)) {
     console.warn('Invalid Razorpay webhook signature');
     res.status(400).send('Invalid signature');
     return;
@@ -267,7 +408,6 @@ export const razorpayWebhook = functions.https.onRequest(async (req, res) => {
     const orderId = payment?.notes?.orderId || payment?.order_id;
 
     if (orderId) {
-      // Find order in Firestore
       const orderRef = db.collection('orders').doc(orderId);
       await orderRef.set(
         {
@@ -279,7 +419,6 @@ export const razorpayWebhook = functions.https.onRequest(async (req, res) => {
         { merge: true }
       );
 
-      // Record payment document
       await db.collection('payments').doc(`pay-${payment.id}`).set({
         id: `pay-${payment.id}`,
         orderId,
@@ -309,4 +448,3 @@ export const razorpayWebhook = functions.https.onRequest(async (req, res) => {
 
   res.status(200).json({ status: 'ok', received: true });
 });
-

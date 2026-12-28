@@ -1,7 +1,9 @@
 import { useState, useEffect, useRef } from 'react';
-import { MapPin, Navigation, X, Check, Sparkles, Clock, AlertCircle, Loader2 } from 'lucide-react';
+import { MapPin, Navigation, X, Check, Sparkles, Clock, AlertCircle, Loader2, ExternalLink, Store } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { useLocationStore, POPULAR_DELIVERY_HUBS } from '@/stores/locationStore';
+import { SHOP_LOCATION, MAP_LINK, SHOP_NAME, SHOP_ADDRESS, SHOP_PINCODE } from '@/config/addresses';
+import { calculateHaversineDistanceKm } from '@/services/deliveryService';
 
 export default function DeliveryLocationModal() {
   const {
@@ -17,7 +19,6 @@ export default function DeliveryLocationModal() {
   const [pincodeInput, setPincodeInput] = useState(currentLocation.pincode);
   const [errorMsg, setErrorMsg] = useState('');
   const [gpsError, setGpsError] = useState('');
-  const [cityTab, setCityTab] = useState<'All' | 'Chennai' | 'Coimbatore'>('All');
   const modalRef = useRef<HTMLDivElement>(null);
   const closeButtonRef = useRef<HTMLButtonElement>(null);
 
@@ -26,14 +27,13 @@ export default function DeliveryLocationModal() {
     if (!isModalOpen) return;
     const timer = setTimeout(() => {
       setPincodeInput(currentLocation.pincode);
-      setCityTab(currentLocation.city === 'Coimbatore' ? 'Coimbatore' : 'All');
       setErrorMsg('');
       setGpsError('');
       closeButtonRef.current?.focus();
     }, 20);
 
     return () => clearTimeout(timer);
-  }, [isModalOpen, currentLocation.pincode, currentLocation.city]);
+  }, [isModalOpen, currentLocation.pincode]);
 
   // Escape key to close
   useEffect(() => {
@@ -63,39 +63,29 @@ export default function DeliveryLocationModal() {
     setGpsError('');
     setErrorMsg('');
 
-    // Check if geolocation API is available
+    // Check if geolocation API is available (permission requested only upon button tap)
     if (!navigator.geolocation) {
-      setGpsError('Your browser does not support location detection. Please enter your PIN code manually.');
+      setGpsError('Your browser does not support location detection. You can still view the shop map and get directions below.');
       return;
-    }
-
-    // Check permission state if available
-    if (navigator.permissions) {
-      try {
-        const status = await navigator.permissions.query({ name: 'geolocation' });
-        if (status.state === 'denied') {
-          setGpsError('Location access is blocked. Please enable it in your browser settings, or enter your PIN code manually.');
-          return;
-        }
-      } catch {
-        // permissions API not fully supported, continue
-      }
     }
 
     try {
       const detected = await detectCurrentGpsLocation();
-      toast.success(`📍 Location detected: ${detected.area}, ${detected.city}`);
-      closeModal();
+      const distLabel =
+        typeof detected.distanceFromShopKm === 'number'
+          ? ` (${detected.distanceFromShopKm} km straight-line distance)`
+          : '';
+      toast.success(`📍 Location detected${distLabel}`);
     } catch (err: any) {
       const msg = err?.message || '';
-      if (msg.includes('denied') || msg.includes('permission')) {
-        setGpsError('Location access was denied. Please allow location access in your browser or enter your PIN code manually.');
-      } else if (msg.includes('timeout')) {
-        setGpsError('Location detection timed out. Please try again or enter your PIN code manually.');
-      } else if (msg.includes('unavailable')) {
-        setGpsError('Location information is unavailable. Please enter your PIN code manually.');
+      if (/denied|permission/i.test(msg)) {
+        setGpsError('Location access was declined. You can still use the shop map marker and "Get directions" below.');
+      } else if (/timeout/i.test(msg)) {
+        setGpsError('Location detection timed out. You can still use the shop map marker and "Get directions" below.');
+      } else if (/unavailable/i.test(msg)) {
+        setGpsError('Location information is unavailable. You can still use the shop map marker and "Get directions" below.');
       } else {
-        setGpsError('Could not detect your location. Please enter your PIN code manually.');
+        setGpsError('Could not detect your location. You can still use the shop map marker and "Get directions" below.');
       }
     }
   };
@@ -103,7 +93,6 @@ export default function DeliveryLocationModal() {
   return (
     <div
       className="fixed inset-0 z-[100] bg-black/60 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4 animate-fade-in"
-      aria-hidden="true"
       onClick={(e) => {
         if (e.target === e.currentTarget) closeModal();
       }}
@@ -161,6 +150,22 @@ export default function DeliveryLocationModal() {
                 <span className="text-[11px] text-[var(--color-brand-muted)] flex items-center gap-1 mt-0.5">
                   <Clock size={11} className="text-emerald-600" aria-hidden="true" />
                   Est. <span className="font-bold text-emerald-600 ml-0.5">{currentLocation.estimatedTime}</span>
+                  {typeof currentLocation.latitude === 'number' &&
+                    typeof currentLocation.longitude === 'number' &&
+                    (currentLocation.latitude !== SHOP_LOCATION.lat || currentLocation.longitude !== SHOP_LOCATION.lng) && (
+                      <span className="ml-1 font-medium">
+                        •{' '}
+                        {Number(
+                          calculateHaversineDistanceKm(
+                            SHOP_LOCATION.lat,
+                            SHOP_LOCATION.lng,
+                            currentLocation.latitude,
+                            currentLocation.longitude
+                          ).toFixed(2)
+                        )}{' '}
+                        km straight-line distance
+                      </span>
+                    )}
                 </span>
               </div>
             </div>
@@ -216,7 +221,7 @@ export default function DeliveryLocationModal() {
                   setErrorMsg('');
                   setPincodeInput(e.target.value.replace(/\D/g, ''));
                 }}
-                placeholder="e.g. 600040"
+                placeholder={`e.g. ${SHOP_PINCODE}`}
                 className="flex-1 px-4 py-3 text-sm font-mono tracking-widest border border-[var(--color-brand-border)] bg-[var(--color-brand-surface-elevated)] text-[var(--color-brand-chocolate)] rounded-xl focus:outline-none focus:border-[var(--color-brand-primary-dark)] min-h-[44px]"
                 aria-describedby={errorMsg ? 'pincode-error' : undefined}
               />
@@ -234,70 +239,71 @@ export default function DeliveryLocationModal() {
             )}
           </form>
 
-          {/* Popular Hubs */}
-          <div className="space-y-3">
-            <div className="flex items-center justify-between">
-              <span className="text-xs font-bold text-[var(--color-brand-chocolate)] uppercase tracking-wide">
-                Popular Delivery Areas
-              </span>
-              <div className="flex items-center gap-1 bg-[var(--color-brand-surface-elevated)] p-0.5 rounded-lg border border-[var(--color-brand-border)] text-[11px] font-bold">
-                {(['All', 'Chennai', 'Coimbatore'] as const).map((tab) => (
-                  <button
-                    key={tab}
-                    type="button"
-                    onClick={() => setCityTab(tab)}
-                    className={`px-2.5 py-1 rounded-md transition-all cursor-pointer ${
-                      cityTab === tab
-                        ? 'bg-[var(--color-brand-surface)] text-[var(--color-brand-chocolate)] shadow-xs'
-                        : 'text-[var(--color-brand-muted)] hover:text-[var(--color-brand-chocolate)]'
-                    }`}
-                  >
-                    {tab}
-                  </button>
-                ))}
+          {/* Shop Location Map & Directions (always shown even if permission refused) */}
+          <div className="p-3.5 rounded-2xl bg-[var(--color-brand-surface-elevated)] border border-[var(--color-brand-border)] space-y-2.5">
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <Store size={15} className="text-[var(--color-brand-primary-dark)]" aria-hidden="true" />
+                <span className="text-xs font-bold text-[var(--color-brand-chocolate)]">
+                  {SHOP_NAME} Shop Pin
+                </span>
               </div>
+              <span className="font-mono text-[10px] text-[var(--color-brand-muted)]">
+                {SHOP_LOCATION.lat.toFixed(6)}, {SHOP_LOCATION.lng.toFixed(6)}
+              </span>
             </div>
 
-            <div className="grid grid-cols-2 gap-2">
-              {POPULAR_DELIVERY_HUBS
-                .filter((hub) => cityTab === 'All' || hub.city === cityTab)
-                .map((hub) => {
-                  const isSelected = hub.pincode === currentLocation.pincode;
-                  return (
-                    <button
-                      key={hub.pincode}
-                      type="button"
-                      onClick={() => {
-                        setLocation(hub);
-                        toast.success(`📍 Delivering to ${hub.area}, ${hub.city}`);
-                        closeModal();
-                      }}
-                      className={`p-3 rounded-2xl border text-left transition-all cursor-pointer ${
-                        isSelected
-                          ? 'border-[var(--color-brand-primary-dark)] bg-[var(--color-brand-surface-elevated)] shadow-xs ring-1 ring-[var(--color-brand-primary-dark)]/20'
-                          : 'border-[var(--color-brand-border)] bg-[var(--color-brand-surface)] hover:border-[var(--color-brand-primary-dark)]'
-                      }`}
-                      aria-pressed={isSelected}
-                      aria-label={`${hub.area}, ${hub.city} – ${hub.estimatedTime}`}
-                    >
-                      <div className="flex items-start justify-between gap-1 mb-1">
-                        <div className="min-w-0">
-                          <span className="font-bold text-xs text-[var(--color-brand-chocolate)] block leading-tight truncate">
-                            {hub.area}
-                          </span>
-                          <span className="text-[10px] text-[var(--color-brand-muted)] block">
-                            {hub.city} • {hub.pincode}
-                          </span>
-                        </div>
-                        {isSelected && <Check size={14} className="text-[var(--color-brand-primary-dark)] flex-shrink-0" aria-hidden="true" />}
+            <div className="grid grid-cols-1 gap-2">
+              {POPULAR_DELIVERY_HUBS.map((hub) => {
+                const isSelected = hub.pincode === currentLocation.pincode;
+                return (
+                  <button
+                    key={hub.pincode}
+                    type="button"
+                    onClick={() => {
+                      setLocation(hub);
+                      toast.success(`📍 Selected ${hub.area}`);
+                      closeModal();
+                    }}
+                    className={`p-3 rounded-2xl border text-left transition-all cursor-pointer ${
+                      isSelected
+                        ? 'border-[var(--color-brand-primary-dark)] bg-[var(--color-brand-surface)] shadow-xs ring-1 ring-[var(--color-brand-primary-dark)]/20'
+                        : 'border-[var(--color-brand-border)] bg-[var(--color-brand-surface)] hover:border-[var(--color-brand-primary-dark)]'
+                    }`}
+                    aria-pressed={isSelected}
+                    aria-label={`${hub.area}, ${hub.city} – ${hub.estimatedTime}`}
+                  >
+                    <div className="flex items-start justify-between gap-1 mb-1">
+                      <div className="min-w-0">
+                        <span className="font-bold text-xs text-[var(--color-brand-chocolate)] block leading-tight truncate">
+                          {hub.area}
+                        </span>
+                        <span className="text-[10px] text-[var(--color-brand-muted)] block line-clamp-2 mt-0.5">
+                          {SHOP_ADDRESS}
+                        </span>
+                        <span className="text-[10px] text-[var(--color-brand-muted)] block font-mono mt-0.5">
+                          {SHOP_LOCATION.lat.toFixed(4)}° N, {SHOP_LOCATION.lng.toFixed(4)}° E
+                        </span>
                       </div>
-                      <span className="text-[10px] font-semibold text-emerald-600 block">
-                        ⚡ {hub.estimatedTime}
-                      </span>
-                    </button>
-                  );
-                })}
+                      {isSelected && <Check size={14} className="text-[var(--color-brand-primary-dark)] flex-shrink-0" aria-hidden="true" />}
+                    </div>
+                    <span className="text-[10px] font-semibold text-emerald-600 block">
+                      ⚡ {hub.estimatedTime}
+                    </span>
+                  </button>
+                );
+              })}
             </div>
+
+            <a
+              href={MAP_LINK}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="w-full py-2 px-3 rounded-xl bg-[var(--color-brand-primary-dark)] hover:bg-[var(--color-brand-chocolate)] text-white text-xs font-bold flex items-center justify-center gap-1.5 transition-colors"
+            >
+              <ExternalLink size={13} aria-hidden="true" />
+              <span>Get directions</span>
+            </a>
           </div>
         </div>
 

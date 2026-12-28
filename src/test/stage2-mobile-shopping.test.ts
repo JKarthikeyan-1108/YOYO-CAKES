@@ -112,44 +112,46 @@ describe('Stage 2 — Mobile Shopping Experience & Product Browsing', () => {
     });
   });
 
-  describe('4. Location Store & Regional Kitchen Support', () => {
-    it('provides default delivery location with area, city, and coordinates', () => {
+  describe('4. Location Store & Single-Shop Geospatial Support', () => {
+    it('provides default single-shop location matching SHOP_LOCATION', () => {
       const loc = useLocationStore.getState().currentLocation;
       expect(loc.area).toBeTruthy();
       expect(loc.city).toBeTruthy();
       expect(loc.pincode).toBeTruthy();
-      expect(loc.latitude).toBeTypeOf('number');
-      expect(loc.longitude).toBeTypeOf('number');
+      expect(loc.latitude).toBe(11.1016361);
+      expect(loc.longitude).toBe(77.0783276);
     });
 
-    it('updates delivery location with coordinates preserved', () => {
+    it('updates location with customer coordinates preserved', () => {
       useLocationStore.getState().setLocation({
-        area: 'RS Puram',
-        city: 'Coimbatore',
-        pincode: '641002',
-        latitude: 11.008,
-        longitude: 76.945,
+        area: 'Customer Pin',
+        city: 'Customer Area',
+        pincode: '641402',
+        latitude: 11.12,
+        longitude: 77.09,
       });
 
       const updated = useLocationStore.getState().currentLocation;
-      expect(updated.area).toBe('RS Puram');
-      expect(updated.city).toBe('Coimbatore');
-      expect(updated.pincode).toBe('641002');
-      expect(updated.latitude).toBe(11.008);
-      expect(updated.longitude).toBe(76.945);
+      expect(updated.area).toBe('Customer Pin');
+      expect(updated.pincode).toBe('641402');
+      expect(updated.latitude).toBe(11.12);
+      expect(updated.longitude).toBe(77.09);
     });
 
-    it('returns Coimbatore pickup hub for Coimbatore coordinates and Anna Nagar for Chennai', () => {
-      // Coimbatore pickup (lat: 11.008, lng: 76.945)
-      const cbePickup = calculateLocalServiceability(11.008, 76.945, 300, 'pickup');
-      expect(cbePickup.serviceable).toBe(true);
-      expect(cbePickup.storeLocation.name).toContain('Coimbatore');
-      expect(cbePickup.storeLocation.address).toContain('RS Puram, Coimbatore');
+    it('returns the single shop storeLocation and Haversine straight-line distance without Coimbatore special-casing', () => {
+      const resA = calculateLocalServiceability(11.008, 76.945, 300, 'pickup');
+      expect(resA.serviceable).toBe(true);
+      expect(resA.storeLocation.latitude).toBe(11.1016361);
+      expect(resA.storeLocation.longitude).toBe(77.0783276);
+      expect(resA.distanceLabel).toBe('straight-line distance');
+      expect(resA.distanceKm).toBeGreaterThan(17);
+      expect(resA.distanceKm).toBeLessThan(19);
 
-      // Chennai pickup (lat: 13.085, lng: 80.210)
-      const chennaiPickup = calculateLocalServiceability(13.085, 80.210, 300, 'pickup');
-      expect(chennaiPickup.serviceable).toBe(true);
-      expect(chennaiPickup.storeLocation.address).toContain('Anna Nagar');
+      const resB = calculateLocalServiceability(13.085, 80.21, 300, 'pickup');
+      expect(resB.serviceable).toBe(true);
+      expect(resB.storeLocation.latitude).toBe(11.1016361);
+      expect(resB.storeLocation.longitude).toBe(77.0783276);
+      expect(resB.distanceLabel).toBe('straight-line distance');
     });
   });
 });

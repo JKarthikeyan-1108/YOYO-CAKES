@@ -6,7 +6,8 @@
   "scripts": {
     "build": "tsc",
     "start": "node dist/index.js",
-    "dev": "tsx watch src/index.ts"
+    "dev": "tsx watch src/index.ts",
+    "test": "tsx --test src/test/orders.security.test.ts src/test/serviceability.test.ts"
   },
   "dependencies": {
     "cors": "^2.8.5",

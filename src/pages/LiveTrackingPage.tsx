@@ -12,12 +12,14 @@ import {
   ShoppingBag,
   Star,
   MessageCircle,
-  CheckCircle2,
   AlertCircle,
 } from 'lucide-react';
 import { getOrderById, getAllOrders, type Order } from '@/lib/orders';
+import { useAuthStore } from '@/stores/authStore';
 import { formatPrice } from '@/data/products';
 import { triggerHaptic } from '@/services/mobileService';
+import { MAP_LINK, SHOP_NAME, SHOP_ADDRESS } from '@/config/addresses';
+import ShopLocationCard from '@/components/common/ShopLocationCard';
 
 const KITCHEN_STEPS = [
   { key: 'placed', label: 'Order Confirmed', desc: 'Sent to pastry kitchen', icon: '📋' },
@@ -38,9 +40,28 @@ export default function LiveTrackingPage() {
   const [searched, setSearched] = useState(false);
   const [recentOrders, setRecentOrders] = useState<Order[]>([]);
 
+  const { user, isAdmin } = useAuthStore();
+
   useEffect(() => {
     async function init() {
-      const all = await getAllOrders();
+      const isViewerAuthorized = (o?: Order | null) => {
+        if (!o) return false;
+        if (isAdmin) return true;
+        if (!user) return false;
+        return (
+          o.userId === user.uid ||
+          Boolean(user.phoneNumber && o.verifiedPhone === user.phoneNumber)
+        );
+      };
+
+      const all = user
+        ? await getAllOrders({
+            uid: user.uid,
+            phoneNumber: user.phoneNumber,
+            email: user.email,
+            isAdmin,
+          })
+        : [];
       setRecentOrders(all.slice(0, 3));
 
       const targetId = orderId || searchParams.get('id');
@@ -48,18 +69,18 @@ export default function LiveTrackingPage() {
         setInputOrderId(targetId);
         setLoading(true);
         const found = await getOrderById(targetId);
-        setActiveOrder(found || null);
+        setActiveOrder(isViewerAuthorized(found) ? found! : null);
         setLoading(false);
         setSearched(true);
       } else if (all.length > 0) {
-        // Default to most recent order if available
+        // Default to most recent order belonging to this customer
         setActiveOrder(all[0]);
         setInputOrderId(all[0].id);
         setSearched(true);
       }
     }
     init();
-  }, [orderId, searchParams]);
+  }, [orderId, searchParams, user, isAdmin]);
 
   const handleSearch = async (e?: React.FormEvent) => {
     if (e) e.preventDefault();
@@ -67,7 +88,13 @@ export default function LiveTrackingPage() {
     triggerHaptic('medium');
     setLoading(true);
     const found = await getOrderById(inputOrderId.trim());
-    setActiveOrder(found || null);
+    const allowed =
+      found &&
+      (isAdmin ||
+        (user &&
+          (found.userId === user.uid ||
+            Boolean(user.phoneNumber && found.verifiedPhone === user.phoneNumber))));
+    setActiveOrder(allowed ? found! : null);
     setLoading(false);
     setSearched(true);
   };
@@ -257,10 +284,10 @@ export default function LiveTrackingPage() {
                   </span>
                   <p className="font-heading font-black text-sm text-[var(--color-brand-chocolate)] flex items-center gap-1.5">
                     <Store size={15} className="text-[var(--color-brand-primary)] flex-shrink-0" />
-                    {activeOrder.pickupLocation?.name || 'Anna Nagar Central Kitchen'}
+                    {activeOrder.pickupLocation?.name || SHOP_NAME}
                   </p>
                   <p className="text-xs text-[var(--color-brand-muted)] leading-relaxed">
-                    {activeOrder.pickupLocation?.address || '14/2, 2nd Avenue, Anna Nagar East, Chennai – 600040'}
+                    {activeOrder.pickupLocation?.address || SHOP_ADDRESS}
                   </p>
                   <div className="pt-2 flex flex-wrap items-center gap-2">
                     <a
@@ -270,14 +297,12 @@ export default function LiveTrackingPage() {
                       <Phone size={12} /> Call Counter
                     </a>
                     <a
-                      href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(
-                        activeOrder.pickupLocation?.address || '14/2, 2nd Avenue, Anna Nagar East, Chennai'
-                      )}`}
+                      href={MAP_LINK}
                       target="_blank"
-                      rel="noreferrer"
+                      rel="noopener noreferrer"
                       className="px-3 py-1.5 rounded-full border border-[var(--color-brand-border)] text-xs font-bold text-[var(--color-brand-chocolate)] hover:bg-[var(--color-brand-surface)] transition-colors inline-flex items-center gap-1"
                     >
-                      <ExternalLink size={12} /> Directions
+                      <ExternalLink size={12} /> Get directions
                     </a>
                   </div>
                 </div>
@@ -301,6 +326,8 @@ export default function LiveTrackingPage() {
                   )}
                 </div>
               </div>
+
+              <ShopLocationCard compact className="mt-4" />
             </div>
 
             {/* Order Items & Receipt Snapshot */}

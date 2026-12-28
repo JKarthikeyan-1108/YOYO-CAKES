@@ -134,7 +134,7 @@ export default function LoginPage() {
               <div className="space-y-4 mb-8">
                 <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#FFD814]/20 text-[#FFD814] text-xs font-bold border border-[#FFD814]/30 backdrop-blur-xs">
                   <Star size={12} className="fill-[#FFD814]" />
-                  <span>Chennai's Artisanal Patisserie</span>
+                  <span>Coimbatore's Artisanal Patisserie</span>
                 </span>
                 <h2 className="font-heading text-3xl font-black leading-tight tracking-tight text-white">
                   Handcrafted Celebration Bakes
@@ -162,7 +162,7 @@ export default function LoginPage() {
                       5-in-1 Chocolate Dream Cake
                     </h4>
                     <p className="text-[11px] text-white/70 line-clamp-1">
-                      Chennai's favorite cracked chocolate shell torte
+                      Freshly baked cracked chocolate shell torte
                     </p>
                   </div>
                 </div>
@@ -174,7 +174,7 @@ export default function LoginPage() {
                   <div className="w-6 h-6 rounded-full bg-white/10 flex items-center justify-center flex-shrink-0 text-[#FFD814]">
                     <Truck size={13} />
                   </div>
-                  <span>Fast Express Slots & Kitchen Pickup Across Chennai</span>
+                  <span>Fast Kitchen Counter Pickup in Coimbatore</span>
                 </div>
                 <div className="flex items-center gap-2.5">
                   <div className="w-6 h-6 rounded-full bg-white/10 flex items-center justify-center flex-shrink-0 text-[#FFD814]">
@@ -194,7 +194,7 @@ export default function LoginPage() {
             {/* Bottom Testimonial */}
             <div className="relative z-10 pt-6 mt-6 border-t border-white/10 text-xs text-white/60 italic flex items-center gap-2">
               <Heart size={14} className="text-red-400 fill-red-400 flex-shrink-0" />
-              <span>"The freshest, richest brownies and dream cakes in Chennai."</span>
+              <span>"The freshest, richest brownies and dream cakes in Coimbatore."</span>
             </div>
           </div>
 

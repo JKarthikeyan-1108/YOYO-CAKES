@@ -1,10 +1,11 @@
-import { db, isFirebaseConfigured } from './firebase';
-import { collection, doc, getDocs, getDoc, updateDoc, query, orderBy, onSnapshot } from 'firebase/firestore';
+import { db, auth as firebaseAuth, isFirebaseConfigured } from './firebase';
+import { collection, doc, getDocs, getDoc, updateDoc, query, where, orderBy, onSnapshot } from 'firebase/firestore';
 import {
   createFirestoreOrder,
   updateFirestoreOrderStatus,
   type OrderDocument,
 } from '@/services/firestoreService';
+import { MAP_LINK, SHOP_NAME, SHOP_ADDRESS } from '@/config/addresses';
 
 export type OrderStatus = 'placed' | 'confirmed' | 'preparing' | 'ready' | 'out_for_delivery' | 'delivered' | 'cancelled';
 export type PaymentStatus = 'pending' | 'paid' | 'failed' | 'refunded';
@@ -28,6 +29,7 @@ export interface OrderItem {
   category: string;
   image?: string;
   customMessage?: string;
+  cakeMessages?: string[];
   includeCandles?: boolean;
 }
 
@@ -57,6 +59,7 @@ export interface Order {
   id: string;
   orderNumber?: string;
   userId?: string;
+  verifiedPhone?: string;
   createdAt: string;
   customer: OrderCustomer;
   items: (OrderItem & { pricePaise?: number })[];
@@ -66,6 +69,7 @@ export interface Order {
   deliveryFeePaise?: number;
   discount: number;
   discountPaise?: number;
+  couponCode?: string;
   total: number;
   totalPaise?: number;
   fulfillment: FulfillmentType;
@@ -207,10 +211,12 @@ export async function saveOrder(order: Order): Promise<void> {
 
   if (isFirebaseConfigured && db) {
     try {
-      // Calculate paise fields if missing
+      // Calculate paise fields if missing (omit undefined optional fields for Firestore/RTDB)
       const orderDoc: OrderDocument = {
         ...order,
         orderNumber: order.orderNumber || order.id,
+        userId: order.userId || firebaseAuth?.currentUser?.uid,
+        verifiedPhone: order.verifiedPhone || firebaseAuth?.currentUser?.phoneNumber || undefined,
         subtotalPaise: order.subtotalPaise || order.subtotal * 100,
         deliveryFeePaise: order.deliveryFeePaise || order.deliveryFee * 100,
         discountPaise: order.discountPaise || order.discount * 100,
@@ -220,6 +226,15 @@ export async function saveOrder(order: Order): Promise<void> {
           pricePaise: i.pricePaise || i.price * 100,
         })),
       };
+      if (orderDoc.couponCode === undefined) {
+        delete orderDoc.couponCode;
+      }
+      if (orderDoc.verifiedPhone === undefined) {
+        delete orderDoc.verifiedPhone;
+      }
+      if (orderDoc.userId === undefined) {
+        delete orderDoc.userId;
+      }
       await createFirestoreOrder(orderDoc);
     } catch (e) {
       console.warn('Failed to sync order to Firestore:', e);
@@ -244,19 +259,95 @@ export async function getOrderById(id: string): Promise<Order | undefined> {
   return undefined;
 }
 
-export async function getAllOrders(): Promise<Order[]> {
-  if (isFirebaseConfigured && db) {
+export async function getAllOrders(viewer?: {
+  uid?: string | null;
+  phoneNumber?: string | null;
+  email?: string | null;
+  isAdmin?: boolean;
+}): Promise<Order[]> {
+  const currentUser = viewer?.uid ? viewer : firebaseAuth?.currentUser
+    ? {
+        uid: firebaseAuth.currentUser.uid,
+        phoneNumber: firebaseAuth.currentUser.phoneNumber,
+        email: firebaseAuth.currentUser.email,
+        isAdmin: viewer?.isAdmin ?? firebaseAuth.currentUser.email === 'admin@yoyocakes.com',
+      }
+    : undefined;
+
+  if (isFirebaseConfigured && db && currentUser?.uid) {
     try {
-      const q = query(collection(db, 'orders'), orderBy('createdAt', 'desc'));
+      const q = currentUser.isAdmin
+        ? query(collection(db, 'orders'), orderBy('createdAt', 'desc'))
+        : query(
+            collection(db, 'orders'),
+            where('userId', '==', currentUser.uid),
+            orderBy('createdAt', 'desc')
+          );
       const snap = await getDocs(q);
       if (!snap.empty) {
         return snap.docs.map((d) => d.data() as Order);
       }
     } catch (e) {
-      console.warn('Firestore fetch failed, using local orders:', e);
+      console.warn('Firestore fetch failed, using scoped local orders:', e);
     }
   }
-  return getLocalOrders();
+
+  const localOrders = getLocalOrders();
+  if (!currentUser?.uid) {
+    return [];
+  }
+  if (currentUser.isAdmin) {
+    return localOrders;
+  }
+  return localOrders.filter(
+    (o) =>
+      o.userId === currentUser.uid ||
+      (currentUser.phoneNumber && o.verifiedPhone === currentUser.phoneNumber)
+  );
+}
+
+export const SHOP_WHATSAPP_NUMBER = '918428855444';
+
+/**
+ * Builds the pre-filled WhatsApp wa.me link to send order confirmation to the shop.
+ * Does NOT send automatically — customer taps the button/link to open WhatsApp.
+ */
+export function buildShopWhatsAppOrderUrl(order: Order): string {
+  const itemLines = order.items
+    .map((item, idx) => {
+      const perCake =
+        item.cakeMessages && item.cakeMessages.filter((m) => m.trim()).length > 0
+          ? item.cakeMessages.filter((m) => m.trim())
+          : item.customMessage?.trim()
+          ? [item.customMessage.trim()]
+          : [];
+      const msgPart =
+        perCake.length > 0
+          ? ` | Cake messages: ${perCake.map((m) => `"${m}"`).join(', ')}`
+          : '';
+      return `${idx + 1}. ${item.name} x${item.quantity} (₹${item.price * item.quantity})${msgPart}`;
+    })
+    .join('\n');
+
+  const orderNumber = order.orderNumber || order.id;
+  const pickupDate = order.scheduledDate || 'Today';
+  const pickupSlot = order.deliverySlot || 'Counter Pickup';
+  const shopName = order.pickupLocation?.name || SHOP_NAME;
+  const shopAddress = order.pickupLocation?.address || SHOP_ADDRESS;
+
+  const lines = [
+    `Hello ${SHOP_NAME}!`,
+    `Order Number: ${orderNumber}`,
+    `Customer: ${order.customer.name} (${order.customer.phone})`,
+    `Pickup Shop: ${shopName} — ${shopAddress}`,
+    `Pickup Date: ${pickupDate}`,
+    `Pickup Slot: ${pickupSlot}`,
+    itemLines ? `Items:\n${itemLines}` : '',
+    `Total: ₹${order.total}`,
+    `Shop Directions: ${MAP_LINK}`,
+  ].filter(Boolean);
+
+  return `https://wa.me/${SHOP_WHATSAPP_NUMBER}?text=${encodeURIComponent(lines.join('\n'))}`;
 }
 
 export async function updateOrderStatus(

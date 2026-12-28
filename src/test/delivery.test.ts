@@ -1,43 +1,48 @@
 import { describe, it, expect } from 'vitest';
-import { 
-  estimateRoadDistanceKm, 
-  FALLBACK_DELIVERY_SETTINGS, 
-  calculateLocalServiceability 
+import {
+  calculateHaversineDistanceKm,
+  FALLBACK_DELIVERY_SETTINGS,
+  calculateLocalServiceability,
 } from '../services/deliveryService';
+import { SHOP_LOCATION } from '../config/addresses';
 
 describe('GPS Delivery Address & Serviceability Engine', () => {
-  it('correctly calculates road-curvature distance between two coordinates', () => {
-    // Distance from YOYO CAKES store (Anna Nagar, Chennai: 13.0850, 80.2101) to nearby T. Nagar (13.0418, 80.2341)
-    const distanceKm = estimateRoadDistanceKm(
-      FALLBACK_DELIVERY_SETTINGS.latitude,
-      FALLBACK_DELIVERY_SETTINGS.longitude,
-      13.0418,
-      80.2341
+  it('uses centralized SHOP_LOCATION and calculates Haversine straight-line distance', () => {
+    expect(FALLBACK_DELIVERY_SETTINGS.latitude).toBe(SHOP_LOCATION.lat);
+    expect(FALLBACK_DELIVERY_SETTINGS.longitude).toBe(SHOP_LOCATION.lng);
+
+    // ~0.1 degrees north (~11.1 km straight-line distance)
+    const distanceKm = calculateHaversineDistanceKm(
+      SHOP_LOCATION.lat,
+      SHOP_LOCATION.lng,
+      SHOP_LOCATION.lat + 0.1,
+      SHOP_LOCATION.lng
     );
 
-    expect(distanceKm).toBeGreaterThan(5);
-    expect(distanceKm).toBeLessThan(12);
+    expect(distanceKm).toBeGreaterThan(10.5);
+    expect(distanceKm).toBeLessThan(11.5);
   });
 
-  it('marks location as serviceable within configured delivery radius', () => {
-    // ~2 km away from store
+  it('marks location as serviceable within configured radius using straight-line distance', () => {
+    // ~2.2 km away from SHOP_LOCATION
     const res = calculateLocalServiceability(
-      13.088,
-      80.215,
+      SHOP_LOCATION.lat + 0.02,
+      SHOP_LOCATION.lng,
       600,
       'delivery',
       FALLBACK_DELIVERY_SETTINGS
     );
 
     expect(res.serviceable).toBe(true);
-    expect(res.distanceKm).toBeLessThan(FALLBACK_DELIVERY_SETTINGS.maxRadiusKm);
+    expect(res.distanceKm).toBeCloseTo(2.22, 1);
+    expect(res.distanceLabel).toBe('straight-line distance');
     expect(res.deliveryFee).toBe(0); // Subtotal >= 500 triggers delivery fee waiver
   });
 
   it('charges base delivery fee when subtotal is below delivery fee waiver threshold', () => {
     const res = calculateLocalServiceability(
-      13.088,
-      80.215,
+      SHOP_LOCATION.lat + 0.02,
+      SHOP_LOCATION.lng,
       350,
       'delivery',
       FALLBACK_DELIVERY_SETTINGS
@@ -48,7 +53,7 @@ describe('GPS Delivery Address & Serviceability Engine', () => {
   });
 
   it('declines delivery when address exceeds maximum delivery radius', () => {
-    // Coordinates far away in Bangalore (12.9716, 77.5946)
+    // Far coordinates (~180+ km straight-line distance)
     const res = calculateLocalServiceability(
       12.9716,
       77.5946,
@@ -59,6 +64,7 @@ describe('GPS Delivery Address & Serviceability Engine', () => {
 
     expect(res.serviceable).toBe(false);
     expect(res.reason).toContain('exceeds our');
+    expect(res.reason).toContain('straight-line distance');
   });
 
   it('enforces minimum order value if configured', () => {
@@ -68,8 +74,8 @@ describe('GPS Delivery Address & Serviceability Engine', () => {
     };
 
     const res = calculateLocalServiceability(
-      13.088,
-      80.215,
+      SHOP_LOCATION.lat + 0.02,
+      SHOP_LOCATION.lng,
       250,
       'delivery',
       strictSettings
@@ -79,7 +85,7 @@ describe('GPS Delivery Address & Serviceability Engine', () => {
     expect(res.reason).toContain('Minimum cart value');
   });
 
-  it('always marks store pickup as serviceable with zero delivery fee', () => {
+  it('always marks store pickup as serviceable with zero delivery fee and straight-line distance', () => {
     const res = calculateLocalServiceability(
       0,
       0,
@@ -91,5 +97,6 @@ describe('GPS Delivery Address & Serviceability Engine', () => {
     expect(res.serviceable).toBe(true);
     expect(res.deliveryFee).toBe(0);
     expect(res.distanceKm).toBe(0);
+    expect(res.distanceLabel).toBe('straight-line distance');
   });
 });

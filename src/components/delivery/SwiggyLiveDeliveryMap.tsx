@@ -12,6 +12,7 @@ import {
 import toast from 'react-hot-toast';
 import { triggerHaptic } from '@/services/mobileService';
 import { type Order, type OrderStatus } from '@/lib/orders';
+import { SHOP_ADDRESS } from '@/config/addresses';
 
 interface SwiggyLiveDeliveryMapProps {
   order: Order;
@@ -64,7 +65,7 @@ export default function SwiggyLiveDeliveryMap({
   const destinationAddress =
     order.deliveryAddressSnapshot?.addressLine1 ||
     order.customer.address ||
-    'Anna Nagar West, Chennai';
+    SHOP_ADDRESS;
 
   // Smooth live transit simulation
   useEffect(() => {

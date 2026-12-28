@@ -5,47 +5,78 @@ import { getDatabase, type Database } from 'firebase/database';
 import { getStorage, type FirebaseStorage } from 'firebase/storage';
 import { getAnalytics, isSupported, type Analytics } from 'firebase/analytics';
 
-// Existing Firebase Project: yoyo-c46c3
+// Read Firebase Web Client configuration strictly from Vite environment variables.
+// When omitted in local development, the app runs safely in offline/localStorage demo mode.
 export const firebaseConfig = {
-  apiKey: import.meta.env.VITE_FIREBASE_API_KEY || 'AIzaSyDgRMJkxuxWw10EHaINvVXyR8ltRLM5wCs',
-  authDomain: import.meta.env.VITE_FIREBASE_AUTH_DOMAIN || 'yoyo-c46c3.firebaseapp.com',
-  projectId: import.meta.env.VITE_FIREBASE_PROJECT_ID || 'yoyo-c46c3',
-  databaseURL: import.meta.env.VITE_FIREBASE_DATABASE_URL || 'https://yoyo-c46c3-default-rtdb.firebaseio.com',
-  storageBucket: import.meta.env.VITE_FIREBASE_STORAGE_BUCKET || 'yoyo-c46c3.firebasestorage.app',
-  messagingSenderId: import.meta.env.VITE_FIREBASE_MESSAGING_SENDER_ID || '959364820411',
-  appId: import.meta.env.VITE_FIREBASE_APP_ID || '1:959364820411:web:a6e8a4756de0c5171ae89e',
-  measurementId: import.meta.env.VITE_FIREBASE_MEASUREMENT_ID || 'G-N4VKNQK1LY',
+  apiKey: (import.meta.env.VITE_FIREBASE_API_KEY || '').trim(),
+  authDomain: (import.meta.env.VITE_FIREBASE_AUTH_DOMAIN || '').trim(),
+  projectId: (import.meta.env.VITE_FIREBASE_PROJECT_ID || '').trim(),
+  databaseURL: (import.meta.env.VITE_FIREBASE_DATABASE_URL || '').trim(),
+  storageBucket: (import.meta.env.VITE_FIREBASE_STORAGE_BUCKET || '').trim(),
+  messagingSenderId: (import.meta.env.VITE_FIREBASE_MESSAGING_SENDER_ID || '').trim(),
+  appId: (import.meta.env.VITE_FIREBASE_APP_ID || '').trim(),
+  measurementId: (import.meta.env.VITE_FIREBASE_MEASUREMENT_ID || '').trim(),
 };
 
-// Firebase is always configured — real credentials are hardcoded as fallback
-export const isFirebaseConfigured = true;
+let initializedApp: FirebaseApp | null = null;
+let initializedAuth: Auth | null = null;
+let initializedGoogleProvider: GoogleAuthProvider | null = null;
+let initializedDb: Firestore | null = null;
+let initializedRtdb: Database | null = null;
+let initializedStorage: FirebaseStorage | null = null;
 
+const hasRequiredFirebaseEnv = Boolean(
+  firebaseConfig.apiKey &&
+    firebaseConfig.projectId &&
+    firebaseConfig.appId
+);
 
-// Avoid duplicate initialization
-export const app: FirebaseApp = getApps().length > 0 ? getApp() : initializeApp(firebaseConfig);
+if (hasRequiredFirebaseEnv) {
+  try {
+    initializedApp = getApps().length > 0 ? getApp() : initializeApp(firebaseConfig);
+    initializedAuth = getAuth(initializedApp);
+    initializedGoogleProvider = new GoogleAuthProvider();
+    initializedGoogleProvider.setCustomParameters({ prompt: 'select_account' });
 
-// Initialize Firebase services
-export const auth: Auth = getAuth(app);
-export const googleProvider: GoogleAuthProvider = new GoogleAuthProvider();
-googleProvider.setCustomParameters({ prompt: 'select_account' });
+    const firestoreDatabaseId = import.meta.env.VITE_FIREBASE_FIRESTORE_DATABASE_ID;
+    initializedDb = firestoreDatabaseId
+      ? getFirestore(initializedApp, firestoreDatabaseId)
+      : getFirestore(initializedApp);
 
-// Export the Firestore database instance as db
-const firestoreDatabaseId = import.meta.env.VITE_FIREBASE_FIRESTORE_DATABASE_ID;
-export const db: Firestore = firestoreDatabaseId ? getFirestore(app, firestoreDatabaseId) : getFirestore(app);
+    if (firebaseConfig.databaseURL) {
+      initializedRtdb = getDatabase(initializedApp);
+    }
 
-// Export the Realtime Database instance as rtdb
-export const rtdb: Database = getDatabase(app);
+    if (firebaseConfig.storageBucket) {
+      initializedStorage = getStorage(initializedApp);
+    }
+  } catch (err) {
+    console.warn('[Firebase Client] Initialization failed, continuing in offline/demo mode:', err);
+    initializedApp = null;
+    initializedAuth = null;
+    initializedGoogleProvider = null;
+    initializedDb = null;
+    initializedRtdb = null;
+    initializedStorage = null;
+  }
+}
 
-// Export Firebase Storage instance
-export const storage: FirebaseStorage = getStorage(app);
+export const isFirebaseConfigured = Boolean(initializedApp && initializedAuth && initializedDb);
+export const app: FirebaseApp | null = initializedApp;
+export const auth: Auth | null = initializedAuth;
+export const googleProvider: GoogleAuthProvider | null = initializedGoogleProvider;
+export const db: Firestore | null = initializedDb;
+export const rtdb: Database | null = initializedRtdb;
+export const storage: FirebaseStorage | null = initializedStorage;
 
 // Initialize Firebase Analytics with browser-support checking
 export let analytics: Analytics | null = null;
-if (typeof window !== 'undefined') {
+if (typeof window !== 'undefined' && initializedApp && firebaseConfig.measurementId) {
+  const analyticsApp = initializedApp;
   isSupported()
     .then((supported) => {
       if (supported && firebaseConfig.measurementId) {
-        analytics = getAnalytics(app);
+        analytics = getAnalytics(analyticsApp);
       }
     })
     .catch(() => {
@@ -53,9 +84,10 @@ if (typeof window !== 'undefined') {
     });
 }
 
-// Initialize Firebase App Check if configured or in development (excluding tests)
-if (typeof window !== 'undefined' && import.meta.env.MODE !== 'test') {
-  const recaptchaKey = import.meta.env.VITE_RECAPTCHA_SITE_KEY;
+// Initialize Firebase App Check if configured and running in browser (excluding tests)
+if (typeof window !== 'undefined' && initializedApp && import.meta.env.MODE !== 'test') {
+  const appCheckTarget = initializedApp;
+  const recaptchaKey = (import.meta.env.VITE_RECAPTCHA_SITE_KEY || '').trim();
   const isDev = import.meta.env.DEV;
   const debugToken = import.meta.env.VITE_FIREBASE_APPCHECK_DEBUG_TOKEN;
 
@@ -69,7 +101,7 @@ if (typeof window !== 'undefined' && import.meta.env.MODE !== 'test') {
     import('firebase/app-check')
       .then(({ initializeAppCheck, ReCaptchaV3Provider }) => {
         try {
-          initializeAppCheck(app, {
+          initializeAppCheck(appCheckTarget, {
             provider: new ReCaptchaV3Provider(recaptchaKey),
             isTokenAutoRefreshEnabled: true,
           });
@@ -83,4 +115,4 @@ if (typeof window !== 'undefined' && import.meta.env.MODE !== 'test') {
   }
 }
 
-export default app;
+export default initializedApp;

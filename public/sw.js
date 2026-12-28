@@ -42,8 +42,8 @@ self.addEventListener('fetch', (event) => {
   const req = event.request;
   const url = new URL(req.url);
 
-  // Only handle GET requests and same-origin / images
-  if (req.method !== 'GET') return;
+  // Only handle GET requests and skip live backend API endpoints
+  if (req.method !== 'GET' || url.pathname.startsWith('/api/')) return;
 
   // For HTML navigation requests: Network First, fallback to cached /index.html
   if (req.mode === 'navigate') {

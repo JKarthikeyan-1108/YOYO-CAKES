@@ -18,10 +18,14 @@ import {
   Clock 
 } from 'lucide-react';
 import toast from 'react-hot-toast';
-import { getProductById, formatPrice } from '@/data/products';
+import { getProductById, getProductDietaryDetails, formatPrice } from '@/data/products';
+import { SHOP_CITY, SHOP_ADDRESS } from '@/config/addresses';
 import { useCartStore } from '@/stores/cartStore';
 import { useWishlistStore } from '@/stores/wishlistStore';
 import { useProductStore } from '@/stores/productStore';
+import { useLanguageStore } from '@/stores/languageStore';
+import { CATEGORY_LABELS, getTranslations } from '@/i18n/translations';
+import { CakeMessagePreviewInput, CAKE_MESSAGE_MAX_LENGTH } from '@/components/cart/CakeMessageEditor';
 import ProductCard from '@/components/product/ProductCard';
 import { triggerHaptic } from '@/services/mobileService';
 import {
@@ -41,6 +45,8 @@ export default function ProductDetailPage() {
 
   const getStoreProduct = useProductStore((s) => s.getProductById);
   const allProducts = useProductStore((s) => s.products);
+  const language = useLanguageStore((s) => s.language);
+  const t = getTranslations(language);
   const productFromStore = id ? getStoreProduct(id) : undefined;
   const product = productFromStore || (id ? getProductById(id) : undefined);
   const categoryImage = product ? `/images/categories/${product.categorySlug}.jpg` : '';
@@ -100,7 +106,7 @@ export default function ProductDetailPage() {
   const handleAddToCart = () => {
     triggerHaptic('medium');
     addItem(product, quantity, {
-      customMessage: customMessage.trim() || undefined,
+      customMessage: customMessage.trim().slice(0, CAKE_MESSAGE_MAX_LENGTH) || undefined,
       includeCandles,
     });
     toast.success(`${quantity}x ${product.name} added to cart`);
@@ -110,7 +116,7 @@ export default function ProductDetailPage() {
     if (!product) return;
     triggerHaptic('heavy');
     addItem(product, quantity, {
-      customMessage: customMessage.trim() || undefined,
+      customMessage: customMessage.trim().slice(0, CAKE_MESSAGE_MAX_LENGTH) || undefined,
       includeCandles,
     });
     navigate('/checkout');
@@ -186,7 +192,7 @@ export default function ProductDetailPage() {
       productName: product.name,
       productId: product.id,
       category: product.categorySlug,
-      location: 'Verified Customer, Chennai',
+      location: `Verified Customer, ${SHOP_CITY}`,
       verified: true,
       status: 'pending',
     });
@@ -231,18 +237,18 @@ export default function ProductDetailPage() {
         <div className="container-main py-3.5">
           <nav className="flex items-center gap-2 text-sm text-[var(--color-brand-muted)]">
             <Link to="/" className="hover:text-[var(--color-brand-primary)] transition-colors">
-              Home
+              {t.navHome}
             </Link>
             <span>/</span>
             <Link to="/shop" className="hover:text-[var(--color-brand-primary-dark)] transition-colors">
-              Shop
+              {t.menuBreadcrumbShop}
             </Link>
             <span>/</span>
             <Link
               to={`/shop?category=${product.categorySlug}`}
               className="hover:text-[var(--color-brand-primary-dark)] transition-colors"
             >
-              {product.category}
+              {CATEGORY_LABELS[product.categorySlug]?.[language] || product.category}
             </Link>
             <span>/</span>
             <span className="text-[var(--color-brand-chocolate)] font-medium truncate">
@@ -353,7 +359,7 @@ export default function ProductDetailPage() {
             {/* Quantity Selector */}
             <div className="mb-6">
               <label className="text-xs font-bold uppercase tracking-wider text-[var(--color-brand-chocolate)] mb-2 block">
-                Select Quantity
+                {t.productQuantity}
               </label>
               <div className="flex items-center gap-3">
                 <div className="flex items-center bg-[var(--color-brand-surface)] border border-[var(--color-brand-border)] rounded-xl overflow-hidden shadow-xs">
@@ -381,28 +387,15 @@ export default function ProductDetailPage() {
               </div>
             </div>
 
-            {/* Cake Customization: Message on Cake & Free Candles */}
-            <div className="bg-[var(--color-brand-surface)] rounded-2xl p-5 border border-[var(--color-brand-border)] mb-6 space-y-3.5 shadow-xs">
-              <div>
-                <div className="flex items-center justify-between mb-1.5">
-                  <label className="text-xs font-bold uppercase tracking-wider text-[var(--color-brand-chocolate)] flex items-center gap-1.5">
-                    <Sparkles size={14} className="text-[var(--color-brand-primary-dark)] dark:text-[var(--color-brand-primary)]" />
-                    Message on Cake (Optional)
-                  </label>
-                  <span className="text-[11px] text-[var(--color-brand-muted)]">{customMessage.length}/35 chars</span>
-                </div>
-                <input
-                  type="text"
-                  maxLength={35}
-                  value={customMessage}
-                  onChange={(e) => setCustomMessage(e.target.value)}
-                  placeholder="e.g., Happy Birthday Rahul! 🎉"
-                  className="w-full px-3.5 py-2.5 rounded-xl border border-[var(--color-brand-border)] focus:border-[var(--color-brand-primary)] outline-none text-base sm:text-sm text-[var(--color-brand-chocolate)] placeholder:text-[var(--color-brand-muted)] bg-[var(--color-brand-surface-elevated)]"
-                />
-                <p className="text-[11px] text-[var(--color-brand-muted)] mt-1">
-                  Hand-piped on the cake surface or placed on a dark chocolate plaque.
-                </p>
-              </div>
+            {/* Cake Customization: Message on Cake (30-char preview) & Free Candles */}
+            <div className="bg-[var(--color-brand-surface)] rounded-2xl p-5 border border-[var(--color-brand-border)] mb-5 space-y-3.5 shadow-xs">
+              <CakeMessagePreviewInput
+                inputId="product-cake-message"
+                value={customMessage}
+                onChange={setCustomMessage}
+                label={t.cakeMessageTitle}
+                data-testid="product-cake-message"
+              />
 
               <label className="flex items-center gap-2.5 cursor-pointer pt-3 border-t border-[var(--color-brand-border)]/50">
                 <input
@@ -412,10 +405,58 @@ export default function ProductDetailPage() {
                   className="w-4 h-4 rounded text-[var(--color-brand-primary-dark)] accent-[var(--color-brand-primary-dark)] cursor-pointer"
                 />
                 <span className="text-xs text-[var(--color-brand-chocolate)] font-medium">
-                  Include complimentary wooden cake knife & birthday candle pack (FREE)
+                  {t.cakeCandlesLabel}
                 </span>
               </label>
             </div>
+
+            {/* Cake Details Panel Above Add to Cart (strictly uses existing product data) */}
+            {(() => {
+              const details = getProductDietaryDetails(product);
+              const eggText =
+                details.eggStatus === 'eggless'
+                  ? t.productEggless
+                  : details.eggStatus === 'contains_egg'
+                  ? t.productContainsEgg
+                  : details.eggStatus === 'contains_egg_in_allergens'
+                  ? t.productContainsEggsInAllergens
+                  : t.productNotSpecified;
+
+              return (
+                <div
+                  data-testid="cake-details-box"
+                  className="bg-[var(--color-brand-surface-elevated)] rounded-2xl p-4 border border-[var(--color-brand-border)] mb-5 space-y-2.5 shadow-2xs"
+                >
+                  <h2 className="text-xs font-extrabold uppercase tracking-wider text-[var(--color-brand-chocolate)]">
+                    {t.productCakeDetailsTitle}
+                  </h2>
+                  <dl className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs">
+                    <div className="p-2.5 rounded-xl bg-[var(--color-brand-surface)] border border-[var(--color-brand-border)]">
+                      <dt className="text-[11px] text-[var(--color-brand-muted)]">{t.productWeightLabel}</dt>
+                      <dd className="font-bold text-[var(--color-brand-chocolate)] mt-0.5">
+                        {details.weight || t.productNotSpecified}
+                      </dd>
+                    </div>
+                    <div className="p-2.5 rounded-xl bg-[var(--color-brand-surface)] border border-[var(--color-brand-border)]">
+                      <dt className="text-[11px] text-[var(--color-brand-muted)]">{t.productServingsLabel}</dt>
+                      <dd className="font-bold text-[var(--color-brand-chocolate)] mt-0.5">
+                        {details.servings || t.productNotSpecified}
+                      </dd>
+                    </div>
+                    <div className="p-2.5 rounded-xl bg-[var(--color-brand-surface)] border border-[var(--color-brand-border)] sm:col-span-2">
+                      <dt className="text-[11px] text-[var(--color-brand-muted)]">{t.productEggStatusLabel}</dt>
+                      <dd className="font-bold text-[var(--color-brand-chocolate)] mt-0.5">{eggText}</dd>
+                    </div>
+                    <div className="p-2.5 rounded-xl bg-[var(--color-brand-surface)] border border-[var(--color-brand-border)] sm:col-span-2">
+                      <dt className="text-[11px] text-[var(--color-brand-muted)]">{t.productAllergensLabel}</dt>
+                      <dd className="font-semibold text-[var(--color-brand-chocolate)] mt-0.5">
+                        {details.allergens || t.productNotSpecified}
+                      </dd>
+                    </div>
+                  </dl>
+                </div>
+              );
+            })()}
 
             {/* Action Buttons: Brand Themed Add to Cart + Buy Now + WhatsApp */}
             <div className="space-y-3 mb-8">
@@ -425,7 +466,7 @@ export default function ProductDetailPage() {
                   disabled={!product.inStock}
                   className="py-3.5 px-4 rounded-xl bg-[var(--color-brand-primary-dark)] hover:bg-[var(--color-brand-chocolate)] text-white font-bold text-xs sm:text-sm shadow-xs transition-all flex items-center justify-center gap-2 cursor-pointer active:scale-[0.99]"
                 >
-                  <ShoppingCart size={17} /> Add to Cart — {formatPrice(product.price * quantity)}
+                  <ShoppingCart size={17} /> {t.productAddToCart} — {formatPrice(product.price * quantity)}
                 </button>
 
                 <button
@@ -434,7 +475,7 @@ export default function ProductDetailPage() {
                   disabled={!product.inStock}
                   className="py-3.5 px-4 rounded-xl bg-[var(--color-brand-primary)] hover:opacity-95 text-[#1E1008] font-black text-xs sm:text-sm shadow-xs transition-all flex items-center justify-center gap-2 cursor-pointer active:scale-[0.99]"
                 >
-                  <Zap size={17} /> Buy Now (Instant Checkout)
+                  <Zap size={17} /> {t.productBuyNow}
                 </button>
               </div>
 
@@ -564,7 +605,7 @@ export default function ProductDetailPage() {
                           <span className="text-xs text-gray-500 font-semibold">out of 5 stars</span>
                         </div>
                         <p className="text-xs text-gray-500 mt-1">
-                          {reviewsList.length + 84} verified customer ratings across Chennai
+                          {reviewsList.length + 84} verified customer ratings across {SHOP_CITY}
                         </p>
                       </div>
                       <button
@@ -829,7 +870,7 @@ export default function ProductDetailPage() {
             </div>
             <div className="flex justify-between py-2 border-b border-gray-100">
               <span className="text-gray-500 font-medium">Bakery Kitchen</span>
-              <span className="font-semibold text-gray-900">Anna Nagar / T. Nagar, Chennai</span>
+              <span className="font-semibold text-gray-900 text-right max-w-md">{SHOP_ADDRESS}</span>
             </div>
           </div>
         </div>
