@@ -255,7 +255,7 @@ export default function Navbar() {
                       aria-controls={isSearchOpen ? 'search-results' : undefined}
                     />
                     {!searchQuery && (
-                      <span className="hidden lg:inline-flex items-center gap-0.5 text-[10px] text-gray-400 bg-gray-200/60 px-1.5 py-0.5 rounded font-mono mr-2 pointer-events-none select-none">
+                      <span className="hidden lg:inline-flex items-center gap-0.5 text-[10px] text-[var(--color-brand-muted)] bg-[var(--color-brand-cream-dark)] px-1.5 py-0.5 rounded font-mono mr-2 pointer-events-none select-none">
                         ⌘K
                       </span>
                     )}
@@ -263,7 +263,7 @@ export default function Navbar() {
                       <button
                         type="button"
                         onClick={() => setSearchQuery('')}
-                        className="px-2 text-gray-400 hover:text-gray-600 min-w-[36px] min-h-[36px] flex items-center justify-center"
+                        className="px-2 text-[var(--color-brand-muted)] hover:text-[var(--color-brand-chocolate)] min-w-[36px] min-h-[36px] flex items-center justify-center"
                         aria-label="Clear search"
                       >
                         <X size={14} />
@@ -345,19 +345,19 @@ export default function Navbar() {
                               </div>
                             ))}
                           </div>
-                          <div className="p-3 bg-gray-50 border-t border-gray-100 text-center">
+                          <div className="p-3 bg-[var(--color-brand-surface-elevated)] border-t border-[var(--color-brand-border)] text-center">
                             <button
                               type="button"
                               onClick={handleSearch}
-                              className="text-xs font-bold text-[var(--color-brand-primary-dark)] hover:underline inline-flex items-center gap-1.5"
+                              className="text-xs font-bold text-[var(--color-brand-primary-dark)] dark:text-[var(--color-brand-primary)] hover:underline inline-flex items-center gap-1.5"
                             >
                               View all results for "{searchQuery}" <ArrowRight size={13} />
                             </button>
                           </div>
                         </div>
                       ) : (
-                        <div className="p-6 text-center text-gray-500">
-                          <p className="text-xs font-bold text-gray-800 mb-1">No matches for "{searchQuery}"</p>
+                        <div className="p-6 text-center text-[var(--color-brand-muted)]">
+                          <p className="text-xs font-bold text-[var(--color-brand-chocolate)] mb-1">No matches for "{searchQuery}"</p>
                           <p className="text-[11px] mb-3">Try our popular categories:</p>
                           <div className="flex flex-wrap justify-center gap-2">
                             {['Dream Cake', 'Brownies', 'Tiramisu', 'Jar Cakes'].map((tag) => (
@@ -365,7 +365,7 @@ export default function Navbar() {
                                 key={tag}
                                 type="button"
                                 onClick={() => handleSelectTrending(tag)}
-                                className="px-2.5 py-1 rounded-full bg-gray-100 hover:bg-[var(--color-brand-primary)] hover:text-white text-[11px] font-semibold text-gray-700 transition-colors"
+                                className="px-2.5 py-1 rounded-full bg-[var(--color-brand-surface-elevated)] hover:bg-[var(--color-brand-primary)] hover:text-[#1E1008] text-[11px] font-semibold text-[var(--color-brand-chocolate)] border border-[var(--color-brand-border)] transition-colors"
                               >
                                 {tag}
                               </button>
@@ -376,7 +376,7 @@ export default function Navbar() {
                     </div>
                   ) : (
                     <div className="p-4">
-                      <div className="flex items-center gap-1.5 text-xs font-bold text-gray-800 mb-3">
+                      <div className="flex items-center gap-1.5 text-xs font-bold text-[var(--color-brand-chocolate)] mb-3">
                         <Flame size={15} className="text-red-500" />
                         <span>Trending Favorites</span>
                       </div>
@@ -393,15 +393,15 @@ export default function Navbar() {
                             key={trend.term}
                             type="button"
                             onClick={() => handleSelectTrending(trend.term)}
-                            className="p-2 rounded-xl hover:bg-[var(--color-brand-cream)]/70 transition-colors text-left flex items-center justify-between border border-transparent hover:border-gray-200 group"
+                            className="p-2 rounded-xl hover:bg-[var(--color-brand-cream-dark)] transition-colors text-left flex items-center justify-between border border-transparent hover:border-[var(--color-brand-border)] group"
                           >
                             <div>
-                              <p className="text-xs font-bold text-gray-900 group-hover:text-[var(--color-brand-primary-dark)]">
+                              <p className="text-xs font-bold text-[var(--color-brand-chocolate)] group-hover:text-[var(--color-brand-primary-dark)] dark:group-hover:text-[var(--color-brand-primary)]">
                                 {trend.term}
                               </p>
-                              <p className="text-[10px] text-gray-500">{trend.cat}</p>
+                              <p className="text-[10px] text-[var(--color-brand-muted)]">{trend.cat}</p>
                             </div>
-                            <ArrowRight size={12} className="text-gray-400 group-hover:translate-x-0.5 transition-transform" />
+                            <ArrowRight size={12} className="text-[var(--color-brand-muted)] group-hover:translate-x-0.5 transition-transform" />
                           </button>
                         ))}
                       </div>
@@ -426,78 +426,78 @@ export default function Navbar() {
               {/* Returns & Orders (desktop) */}
               <Link
                 to={user ? '/account' : '/login'}
-                className="hidden lg:flex flex-col p-1.5 rounded-lg hover:bg-gray-100 text-left transition-colors"
+                className="hidden lg:flex flex-col p-1.5 rounded-lg hover:bg-[var(--color-brand-cream-dark)] text-left transition-colors"
               >
-                <span className="text-[10px] text-gray-500 font-medium">Returns</span>
-                <span className="text-xs font-bold text-gray-900">& Orders</span>
+                <span className="text-[10px] text-[var(--color-brand-muted)] font-medium">Returns</span>
+                <span className="text-xs font-bold text-[var(--color-brand-chocolate)]">&amp; Orders</span>
               </Link>
 
               {/* Account Dropdown (desktop) */}
               <div className="relative group hidden sm:block">
                 <Link
                   to={user ? '/account' : '/login'}
-                  className="flex items-center gap-1 p-1.5 rounded-lg hover:bg-gray-100 text-gray-700 transition-colors min-w-[40px] min-h-[40px]"
+                  className="flex items-center gap-1 p-1.5 rounded-lg hover:bg-[var(--color-brand-cream-dark)] text-[var(--color-brand-chocolate)] transition-colors min-w-[40px] min-h-[40px]"
                   aria-label={user ? 'My Account' : 'Sign in'}
                 >
-                  <User size={18} className="text-gray-700" />
+                  <User size={18} className="text-[var(--color-brand-chocolate)]" />
                   <div className="hidden sm:block text-left">
-                    <span className="text-[10px] text-gray-500 font-medium block leading-tight">
+                    <span className="text-[10px] text-[var(--color-brand-muted)] font-medium block leading-tight">
                       {user ? `Hello, ${user.displayName?.split(' ')[0] || 'You'}` : 'Hello, Sign in'}
                     </span>
-                    <span className="text-xs font-bold text-gray-900 leading-tight flex items-center">
-                      Account <ChevronDown size={12} className="ml-0.5 text-gray-500" />
+                    <span className="text-xs font-bold text-[var(--color-brand-chocolate)] leading-tight flex items-center">
+                      Account <ChevronDown size={12} className="ml-0.5 text-[var(--color-brand-muted)]" />
                     </span>
                   </div>
                 </Link>
 
                 {/* Dropdown (Origin-Aware Menu) */}
-                <div className="absolute right-0 top-full mt-1 w-56 bg-white rounded-xl shadow-elevated border border-gray-200 opacity-0 invisible scale-90 origin-top-right group-hover:opacity-100 group-hover:visible group-hover:scale-100 transition-all duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] p-3 z-50">
+                <div className="absolute right-0 top-full mt-1 w-56 bg-[var(--color-brand-surface)] text-[var(--color-brand-chocolate)] rounded-xl shadow-elevated border border-[var(--color-brand-border)] opacity-0 invisible scale-90 origin-top-right group-hover:opacity-100 group-hover:visible group-hover:scale-100 transition-all duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] p-3 z-50">
                   {user ? (
                     <div>
-                      <div className="pb-2 mb-2 border-b border-gray-100">
-                        <p className="text-xs font-bold text-gray-900">{user.displayName || 'Customer'}</p>
-                        <p className="text-[11px] text-gray-500 truncate">{user.email || user.phoneNumber}</p>
+                      <div className="pb-2 mb-2 border-b border-[var(--color-brand-border)]">
+                        <p className="text-xs font-bold text-[var(--color-brand-chocolate)]">{user.displayName || 'Customer'}</p>
+                        <p className="text-[11px] text-[var(--color-brand-muted)] truncate">{user.email || user.phoneNumber}</p>
                       </div>
                       {isAdmin && (
                         <div className="space-y-1 mb-2">
                           <Link
                             to="/admin/products"
-                            className="flex items-center justify-between py-1.5 px-2 rounded-lg bg-amber-50 text-amber-900 hover:bg-amber-100 text-xs font-bold border border-amber-200"
+                            className="flex items-center justify-between py-1.5 px-2 rounded-lg bg-amber-50 dark:bg-amber-950/50 text-amber-900 dark:text-amber-200 hover:bg-amber-100 dark:hover:bg-amber-900/60 text-xs font-bold border border-amber-200 dark:border-amber-800/50"
                           >
                             <span className="flex items-center gap-1.5">
-                              <ShieldCheck size={13} className="text-amber-700" />
+                              <ShieldCheck size={13} className="text-amber-700 dark:text-amber-400" />
                               Admin Products & Stock
                             </span>
-                            <span className="text-[9px] bg-amber-200 px-1 py-0.5 rounded text-amber-950 font-extrabold uppercase">
+                            <span className="text-[9px] bg-amber-200 dark:bg-amber-800 px-1 py-0.5 rounded text-amber-950 dark:text-amber-100 font-extrabold uppercase">
                               Staff
                             </span>
                           </Link>
                           <Link
                             to="/admin/reviews"
-                            className="flex items-center justify-between py-1.5 px-2 rounded-lg bg-amber-50 text-amber-900 hover:bg-amber-100 text-xs font-bold border border-amber-200"
+                            className="flex items-center justify-between py-1.5 px-2 rounded-lg bg-amber-50 dark:bg-amber-950/50 text-amber-900 dark:text-amber-200 hover:bg-amber-100 dark:hover:bg-amber-900/60 text-xs font-bold border border-amber-200 dark:border-amber-800/50"
                           >
                             <span className="flex items-center gap-1.5">
-                              <Star size={13} className="text-amber-700" />
+                              <Star size={13} className="text-amber-700 dark:text-amber-400" />
                               Moderate Reviews
                             </span>
-                            <span className="text-[9px] bg-amber-200 px-1 py-0.5 rounded text-amber-950 font-extrabold uppercase">
+                            <span className="text-[9px] bg-amber-200 dark:bg-amber-800 px-1 py-0.5 rounded text-amber-950 dark:text-amber-100 font-extrabold uppercase">
                               Mod
                             </span>
                           </Link>
                         </div>
                       )}
-                      <Link to="/account" className="block py-1.5 text-xs text-gray-700 hover:text-[var(--color-brand-primary-dark)] font-medium">
+                      <Link to="/account" className="block py-1.5 text-xs text-[var(--color-brand-chocolate)] hover:text-[var(--color-brand-primary-dark)] dark:hover:text-[var(--color-brand-primary)] font-medium">
                         Your Profile & Addresses
                       </Link>
-                      <Link to="/account" className="block py-1.5 text-xs text-gray-700 hover:text-[var(--color-brand-primary-dark)] font-medium">
+                      <Link to="/account" className="block py-1.5 text-xs text-[var(--color-brand-chocolate)] hover:text-[var(--color-brand-primary-dark)] dark:hover:text-[var(--color-brand-primary)] font-medium">
                         Your Orders & Invoices
                       </Link>
-                      <Link to="/wishlist" className="block py-1.5 text-xs text-gray-700 hover:text-[var(--color-brand-primary-dark)] font-medium">
+                      <Link to="/wishlist" className="block py-1.5 text-xs text-[var(--color-brand-chocolate)] hover:text-[var(--color-brand-primary-dark)] dark:hover:text-[var(--color-brand-primary)] font-medium">
                         Your Saved Wishlist
                       </Link>
                       <button
                         onClick={() => logout()}
-                        className="w-full text-left py-1.5 text-xs text-red-600 hover:underline font-bold mt-2 pt-2 border-t border-gray-100"
+                        className="w-full text-left py-1.5 text-xs text-red-600 dark:text-red-400 hover:underline font-bold mt-2 pt-2 border-t border-[var(--color-brand-border)]"
                       >
                         Sign Out
                       </button>
@@ -510,9 +510,9 @@ export default function Navbar() {
                       >
                         Sign in
                       </Link>
-                      <p className="text-[11px] text-gray-500">
+                      <p className="text-[11px] text-[var(--color-brand-muted)]">
                         New customer?{' '}
-                        <Link to="/register" className="text-[var(--color-brand-primary-dark)] font-bold hover:underline">
+                        <Link to="/register" className="text-[var(--color-brand-primary-dark)] dark:text-[var(--color-brand-primary)] font-bold hover:underline">
                           Start here.
                         </Link>
                       </p>
@@ -524,7 +524,7 @@ export default function Navbar() {
               {/* Wishlist (desktop/tablet) */}
               <Link
                 to="/wishlist"
-                className="p-1.5 rounded-lg hover:bg-gray-100 text-gray-700 transition-colors hidden sm:flex items-center relative min-w-[40px] min-h-[40px] justify-center"
+                className="p-1.5 rounded-lg hover:bg-[var(--color-brand-cream-dark)] text-[var(--color-brand-chocolate)] transition-colors hidden sm:flex items-center relative min-w-[40px] min-h-[40px] justify-center"
                 aria-label={`Wishlist${wishlistCount > 0 ? `, ${wishlistCount} items` : ''}`}
               >
                 <Heart size={18} className={wishlistCount > 0 ? 'text-red-500 fill-red-500' : ''} />

@@ -2,7 +2,7 @@ import { useState, useEffect } from 'react';
 import { useParams, Link, useNavigate } from 'react-router-dom';
 import { CheckCircle, Truck, ChefHat, PackageCheck, AlertCircle, Phone, ArrowLeft, Printer, MapPin, ExternalLink, Store, RotateCw, MessageCircle } from 'lucide-react';
 import { getOrderById, buildShopWhatsAppOrderUrl, type Order, type OrderStatus } from '@/lib/orders';
-import { formatPrice } from '@/data/products';
+import { formatPrice, getCategoryFallbackImage } from '@/data/products';
 import { useCartStore } from '@/stores/cartStore';
 import { useAuthStore } from '@/stores/authStore';
 import { useLanguageStore } from '@/stores/languageStore';
@@ -97,7 +97,7 @@ export default function OrderConfirmationPage() {
   if (!order) {
     return (
       <div className="min-h-screen bg-[var(--color-brand-cream)] flex items-center justify-center px-4">
-        <div className="text-center max-w-md bg-white p-8 rounded-2xl shadow-elevated">
+        <div className="text-center max-w-md bg-[var(--color-brand-surface)] border border-[var(--color-brand-border)] p-8 rounded-2xl shadow-elevated">
           <AlertCircle size={48} className="mx-auto text-[var(--color-brand-error)] mb-4" />
           <h2 className="font-heading text-2xl font-bold text-[var(--color-brand-chocolate)] mb-2">
             Order Not Found
@@ -350,11 +350,11 @@ export default function OrderConfirmationPage() {
                   <div key={item.id} className="p-4 flex items-center justify-between hover:bg-[var(--color-brand-surface)] transition-colors">
                     <div className="flex items-center gap-3">
                       <img
-                        src={item.image || `/images/categories/${item.category?.toLowerCase().replace(/[^a-z0-9]/g, '') || 'cakes'}.jpg`}
+                        src={item.image || getCategoryFallbackImage(item.category)}
                         alt={item.name}
                         className="w-12 h-12 rounded-lg object-cover flex-shrink-0 bg-[var(--color-brand-surface)] border border-[var(--color-brand-border)]"
                         onError={(e) => {
-                          (e.currentTarget as HTMLImageElement).src = '/images/categories/cakes.jpg';
+                          (e.currentTarget as HTMLImageElement).src = getCategoryFallbackImage(item.category);
                         }}
                       />
                       <div>

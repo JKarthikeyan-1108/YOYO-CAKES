@@ -237,11 +237,11 @@ export default function CartPage() {
               </div>
 
               {items.length === 0 ? (
-                <div className="py-8 text-center text-gray-500 text-sm">
+                <div className="py-8 text-center text-[var(--color-brand-muted)] text-sm">
                   Your cart is currently empty. Check out your saved items below or add items from our fresh bakery menu.
                 </div>
               ) : (
-                <div className="divide-y divide-gray-200">
+                <div className="divide-y divide-[var(--color-brand-border)]">
                   {items.map((item) => {
                     return (
                       <div
@@ -249,7 +249,7 @@ export default function CartPage() {
                         className="py-5 first:pt-0 last:pb-0 flex flex-col sm:flex-row gap-4 sm:gap-6 animate-fade-in"
                       >
                         {/* Product Thumbnail */}
-                        <div className="w-24 h-24 sm:w-32 sm:h-32 flex-shrink-0 rounded-lg overflow-hidden bg-gray-50 border border-gray-200">
+                        <div className="w-24 h-24 sm:w-32 sm:h-32 flex-shrink-0 rounded-lg overflow-hidden bg-[var(--color-brand-surface-elevated)] border border-[var(--color-brand-border)]">
                           <img
                             src={item.product.image || `/images/categories/${item.product.categorySlug}.jpg`}
                             alt={item.product.name}
@@ -461,7 +461,7 @@ export default function CartPage() {
                       <img
                         src={sItem.product.image || `/images/categories/${sItem.product.categorySlug}.jpg`}
                         alt={sItem.product.name}
-                        className="w-20 h-20 rounded-lg object-cover bg-white border border-gray-200 flex-shrink-0"
+                        className="w-20 h-20 rounded-lg object-cover bg-[var(--color-brand-surface)] border border-[var(--color-brand-border)] flex-shrink-0"
                         onError={(e) => {
                           (e.currentTarget as HTMLImageElement).src = `/images/categories/${sItem.product.categorySlug}.jpg`;
                         }}
@@ -469,14 +469,14 @@ export default function CartPage() {
                       <div className="flex-1 min-w-0">
                         <Link
                           to={`/product/${sItem.product.id}`}
-                          className="font-bold text-sm text-[#0F1111] hover:text-[var(--color-brand-primary-dark)] line-clamp-1"
+                          className="font-bold text-sm text-[var(--color-brand-chocolate)] hover:text-[var(--color-brand-primary)] line-clamp-1"
                         >
                           {sItem.product.name}
                         </Link>
-                        <div className="font-extrabold text-sm text-[#0F1111] mt-0.5">
+                        <div className="font-extrabold text-sm text-[var(--color-brand-chocolate)] mt-0.5">
                           {formatPrice(sItem.product.price)}
                         </div>
-                        <div className="text-[11px] text-[#007600] font-semibold mt-0.5">
+                        <div className="text-[11px] text-emerald-600 dark:text-emerald-400 font-semibold mt-0.5">
                           In Stock
                         </div>
                         <div className="flex items-center gap-2 mt-3">

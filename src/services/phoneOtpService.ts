@@ -147,6 +147,15 @@ export async function confirmCheckoutPhoneOtp(
     throw new Error('Firebase OTP verification did not return a verified user.');
   }
 
+  // Force an ID token refresh so freshly linked phone_number claims are present for Firestore rules
+  if (typeof credential.user.getIdToken === 'function') {
+    try {
+      await credential.user.getIdToken(true);
+    } catch {
+      // Ignore refresh failures in offline/mocked environments
+    }
+  }
+
   useAuthStore.getState().setUser(credential.user);
   clearCheckoutRecaptcha();
   return credential.user;

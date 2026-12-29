@@ -55,6 +55,23 @@ export const CATEGORIES = [
   { id: 'mini-jar-cakes', name: 'Mini Jar Cakes', slug: 'mini-jar-cakes', description: 'Adorable jar cakes for every craving' },
 ] as const;
 
+/**
+ * Resolves an existing category thumbnail under /images/categories/ for any category name or slug.
+ */
+export function getCategoryFallbackImage(categoryOrSlug?: string): string {
+  const normalized = (categoryOrSlug || '').trim().toLowerCase();
+  const exact = CATEGORIES.find(
+    (c) => c.slug === normalized || c.name.toLowerCase() === normalized
+  );
+  if (exact) return `/images/categories/${exact.slug}.jpg`;
+
+  if (normalized.includes('tiramisu')) return '/images/categories/tiramisu-desserts.jpg';
+  if (normalized.includes('brownie')) return '/images/categories/brownies.jpg';
+  if (normalized.includes('jar')) return '/images/categories/mini-jar-cakes.jpg';
+  if (normalized.includes('tea') || normalized.includes('pie')) return '/images/categories/tea-cakes-pies.jpg';
+  return '/images/categories/cakes.jpg';
+}
+
 export const PRODUCTS: Product[] = [
   // ===== CAKES =====
   {

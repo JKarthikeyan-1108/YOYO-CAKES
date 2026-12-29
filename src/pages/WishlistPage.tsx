@@ -157,7 +157,7 @@ export default function WishlistPage() {
                         In Stock – Freshly Baked Daily
                       </div>
                       <div className="text-[11px] text-[var(--color-brand-muted)] flex items-center gap-1">
-                        <Clock size={11} className="text-[var(--color-brand-muted)]" /> Delivery confirmed at checkout
+                        <Clock size={11} className="text-[var(--color-brand-muted)]" /> Pickup slot confirmed at checkout
                       </div>
                     </div>
                   </div>

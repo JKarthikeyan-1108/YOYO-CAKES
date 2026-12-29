@@ -211,14 +211,14 @@ export default function ProductDetailPage() {
       customMessage: customMessage.trim() || undefined,
       includeCandles: true,
     });
-    // Complementary celebration add-on
+    // Complementary celebration add-on (uses existing bakery logo asset rather than missing candles.jpg)
     addItem({
       id: 'addon-candles',
       name: 'Sparkling Birthday Candle Pack',
       price: 50,
-      image: '/images/products/candles.jpg',
+      image: '/images/logo.png',
       category: 'Accessories',
-      categorySlug: 'accessories',
+      categorySlug: 'cakes',
       description: 'Pack of 6 sparkling birthday celebration candles with safe holders.',
       ingredients: 'Wax, organic color pigment',
       allergens: 'None',
@@ -541,8 +541,8 @@ export default function ProductDetailPage() {
               {activeTab === 'description' && (
                 <div className="space-y-4 text-base text-[var(--color-brand-chocolate-light)] leading-relaxed">
                   <p>{product.description}</p>
-                  <div className="bg-white rounded-xl p-4 border border-[var(--color-brand-primary)]/15 flex items-start gap-3">
-                    <Sparkles size={18} className="text-[var(--color-brand-primary-dark)] mt-0.5 flex-shrink-0" />
+                  <div className="bg-[var(--color-brand-surface)] rounded-xl p-4 border border-[var(--color-brand-border)] flex items-start gap-3">
+                    <Sparkles size={18} className="text-[var(--color-brand-primary-dark)] dark:text-[var(--color-brand-primary)] mt-0.5 flex-shrink-0" />
                     <div>
                       <p className="font-heading font-bold text-sm text-[var(--color-brand-chocolate)]">
                         Artisanal Bakery Standard
@@ -561,7 +561,7 @@ export default function ProductDetailPage() {
                     <p className="font-semibold text-[var(--color-brand-chocolate)] mb-1.5">
                       Ingredients
                     </p>
-                    <p className="leading-relaxed bg-white p-3.5 rounded-xl border border-[var(--color-brand-primary)]/15">
+                    <p className="leading-relaxed bg-[var(--color-brand-surface)] p-3.5 rounded-xl border border-[var(--color-brand-border)]">
                       {product.ingredients}
                     </p>
                   </div>
@@ -569,14 +569,14 @@ export default function ProductDetailPage() {
                     <p className="font-semibold text-[var(--color-brand-chocolate)] mb-1.5">
                       Allergen Notice
                     </p>
-                    <div className="bg-amber-50 text-amber-900 p-3.5 rounded-xl border border-amber-200 flex items-start gap-2.5">
-                      <AlertCircle size={16} className="text-amber-700 mt-0.5 flex-shrink-0" />
+                    <div className="bg-amber-500/10 text-amber-900 dark:text-amber-200 p-3.5 rounded-xl border border-amber-500/25 flex items-start gap-2.5">
+                      <AlertCircle size={16} className="text-amber-600 dark:text-amber-400 mt-0.5 flex-shrink-0" />
                       <p className="text-xs leading-relaxed font-medium">
                         {product.allergens} Prepared in a bakery environment that handles wheat, nuts, and dairy.
                       </p>
                     </div>
                   </div>
-                  <div className="bg-white p-3.5 rounded-xl border border-[var(--color-brand-primary)]/15">
+                  <div className="bg-[var(--color-brand-surface)] p-3.5 rounded-xl border border-[var(--color-brand-border)]">
                     <p className="font-semibold text-xs text-[var(--color-brand-chocolate)] mb-1">
                       Storage & Serving Suggestion
                     </p>
@@ -590,11 +590,11 @@ export default function ProductDetailPage() {
               {activeTab === 'reviews' && (
                 <div className="space-y-6">
                   {/* Reviews Summary with Amazon Star Breakdown Bars */}
-                  <div className="bg-white p-5 rounded-2xl border border-[var(--color-brand-primary)]/15 space-y-4">
-                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-gray-100">
+                  <div className="bg-[var(--color-brand-surface)] p-5 rounded-2xl border border-[var(--color-brand-border)] space-y-4">
+                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-[var(--color-brand-border)]">
                       <div>
                         <div className="flex items-center gap-2">
-                          <span className="font-heading text-3xl font-bold text-gray-900">
+                          <span className="font-heading text-3xl font-bold text-[var(--color-brand-chocolate)]">
                             4.9
                           </span>
                           <div className="flex text-amber-400">
@@ -602,15 +602,15 @@ export default function ProductDetailPage() {
                               <Star key={i} size={18} fill="currentColor" />
                             ))}
                           </div>
-                          <span className="text-xs text-gray-500 font-semibold">out of 5 stars</span>
+                          <span className="text-xs text-[var(--color-brand-muted)] font-semibold">out of 5 stars</span>
                         </div>
-                        <p className="text-xs text-gray-500 mt-1">
+                        <p className="text-xs text-[var(--color-brand-muted)] mt-1">
                           {reviewsList.length + 84} verified customer ratings across {SHOP_CITY}
                         </p>
                       </div>
                       <button
                         onClick={() => setShowReviewForm(!showReviewForm)}
-                        className="px-4 py-2 rounded-xl bg-[#FFD814] hover:bg-[#F7CA00] text-[#0F1111] text-xs font-bold border border-[#FCD200] self-start sm:self-auto shadow-xs"
+                        className="px-4 py-2 rounded-xl bg-[#FFD814] hover:bg-[#F7CA00] text-[#0F1111] text-xs font-bold border border-[#FCD200] self-start sm:self-auto shadow-xs cursor-pointer"
                       >
                         {showReviewForm ? 'Cancel Review' : 'Write a Customer Review'}
                       </button>
@@ -625,15 +625,15 @@ export default function ProductDetailPage() {
                         { star: 2, pct: 1, count: '1%' },
                         { star: 1, pct: 0, count: '0%' },
                       ].map((row) => (
-                        <div key={row.star} className="flex items-center gap-3 text-gray-600">
+                        <div key={row.star} className="flex items-center gap-3 text-[var(--color-brand-chocolate-light)]">
                           <span className="w-12 text-right font-medium">{row.star} star</span>
-                          <div className="flex-1 h-3 bg-gray-100 rounded-full overflow-hidden border border-gray-200">
+                          <div className="flex-1 h-3 bg-[var(--color-brand-surface-elevated)] rounded-full overflow-hidden border border-[var(--color-brand-border)]">
                             <div
                               className="h-full bg-amber-400 rounded-full"
                               style={{ width: `${row.pct}%` }}
                             />
                           </div>
-                          <span className="w-8 text-right font-mono text-gray-500">{row.count}</span>
+                          <span className="w-8 text-right font-mono text-[var(--color-brand-muted)]">{row.count}</span>
                         </div>
                       ))}
                     </div>
@@ -641,7 +641,7 @@ export default function ProductDetailPage() {
 
                   {/* Submission Form */}
                   {showReviewForm && (
-                    <form onSubmit={handleSubmitReview} className="bg-white p-5 rounded-xl border border-[var(--color-brand-primary)]/20 space-y-4 animate-fade-in">
+                    <form onSubmit={handleSubmitReview} className="bg-[var(--color-brand-surface)] p-5 rounded-xl border border-[var(--color-brand-border)] space-y-4 animate-fade-in">
                       <p className="font-heading font-bold text-sm text-[var(--color-brand-chocolate)]">
                         Write Your Review
                       </p>
@@ -656,7 +656,7 @@ export default function ProductDetailPage() {
                               key={star}
                               onClick={() => setNewRating(star)}
                               className={`p-1 text-lg transition-transform hover:scale-110 ${
-                                star <= newRating ? 'text-amber-500' : 'text-gray-300'
+                                star <= newRating ? 'text-amber-500' : 'text-[var(--color-brand-muted)]/40'
                               }`}
                             >
                               ★
@@ -673,7 +673,7 @@ export default function ProductDetailPage() {
                           value={newReviewerName}
                           onChange={(e) => setNewReviewerName(e.target.value)}
                           placeholder="e.g., Deepika R."
-                          className="w-full px-3.5 py-2.5 rounded-lg bg-[var(--color-brand-cream)] text-sm outline-none focus:ring-1 focus:ring-[var(--color-brand-primary)]"
+                          className="w-full px-3.5 py-2.5 rounded-lg bg-[var(--color-brand-cream)] text-[var(--color-brand-chocolate)] border border-[var(--color-brand-border)] text-sm outline-none focus:ring-1 focus:ring-[var(--color-brand-primary)]"
                           required
                         />
                       </div>
@@ -686,7 +686,7 @@ export default function ProductDetailPage() {
                           value={newReviewHeadline}
                           onChange={(e) => setNewReviewHeadline(e.target.value)}
                           placeholder="e.g., Heavenly melt-in-mouth chocolate!"
-                          className="w-full px-3.5 py-2.5 rounded-lg bg-[var(--color-brand-cream)] text-sm outline-none focus:ring-1 focus:ring-[var(--color-brand-primary)]"
+                          className="w-full px-3.5 py-2.5 rounded-lg bg-[var(--color-brand-cream)] text-[var(--color-brand-chocolate)] border border-[var(--color-brand-border)] text-sm outline-none focus:ring-1 focus:ring-[var(--color-brand-primary)]"
                         />
                       </div>
                       <div>
@@ -698,7 +698,7 @@ export default function ProductDetailPage() {
                           value={newReviewText}
                           onChange={(e) => setNewReviewText(e.target.value)}
                           placeholder="What did you love about this dessert?"
-                          className="w-full px-3.5 py-2.5 rounded-lg bg-[var(--color-brand-cream)] text-sm outline-none focus:ring-1 focus:ring-[var(--color-brand-primary)] resize-none"
+                          className="w-full px-3.5 py-2.5 rounded-lg bg-[var(--color-brand-cream)] text-[var(--color-brand-chocolate)] border border-[var(--color-brand-border)] text-sm outline-none focus:ring-1 focus:ring-[var(--color-brand-primary)] resize-none"
                           required
                         />
                       </div>
@@ -711,14 +711,14 @@ export default function ProductDetailPage() {
                   {/* Review List */}
                   <div className="space-y-4">
                     {reviewsList.length === 0 ? (
-                      <div className="bg-white p-6 rounded-xl border border-[var(--color-brand-border)] text-center">
+                      <div className="bg-[var(--color-brand-surface)] p-6 rounded-xl border border-[var(--color-brand-border)] text-center">
                         <p className="text-xs text-[var(--color-brand-muted)]">
                           No customer reviews published yet. Be the first celebration host to share your review!
                         </p>
                       </div>
                     ) : (
                       reviewsList.map((rev) => (
-                        <div key={rev.id} className="bg-white p-4 rounded-xl border border-[var(--color-brand-primary)]/10 space-y-1.5 shadow-xs">
+                        <div key={rev.id} className="bg-[var(--color-brand-surface)] p-4 rounded-xl border border-[var(--color-brand-border)] space-y-1.5 shadow-xs">
                           <div className="flex items-center justify-between">
                             <div className="flex items-center gap-2">
                               <p className="font-semibold text-sm text-[var(--color-brand-chocolate)]">
@@ -778,9 +778,9 @@ export default function ProductDetailPage() {
         </div>
 
         {/* Amazon-Style Frequently Bought Together */}
-        <div className="mt-12 bg-white rounded-2xl p-6 sm:p-8 border border-gray-200 shadow-xs">
-          <h2 className="font-heading text-xl sm:text-2xl font-bold text-gray-900 mb-6 flex items-center gap-2">
-            <Sparkles size={20} className="text-[var(--color-brand-primary-dark)]" />
+        <div className="mt-12 bg-[var(--color-brand-surface)] rounded-2xl p-6 sm:p-8 border border-[var(--color-brand-border)] shadow-xs">
+          <h2 className="font-heading text-xl sm:text-2xl font-bold text-[var(--color-brand-chocolate)] mb-6 flex items-center gap-2">
+            <Sparkles size={20} className="text-[var(--color-brand-primary-dark)] dark:text-[var(--color-brand-primary)]" />
             Frequently Bought Together
           </h2>
 
@@ -791,42 +791,42 @@ export default function ProductDetailPage() {
                 <img
                   src={displayImage}
                   alt={product.name}
-                  className="w-20 h-20 rounded-xl object-cover border border-gray-200 bg-gray-50"
+                  className="w-20 h-20 rounded-xl object-cover border border-[var(--color-brand-border)] bg-[var(--color-brand-surface-elevated)]"
                 />
                 <div>
-                  <p className="text-xs font-bold text-gray-900 max-w-[180px] truncate">{product.name}</p>
-                  <p className="text-xs font-extrabold text-gray-900 mt-0.5">{formatPrice(product.price)}</p>
-                  <span className="text-[10px] text-emerald-600 font-semibold">This item</span>
+                  <p className="text-xs font-bold text-[var(--color-brand-chocolate)] max-w-[180px] truncate">{product.name}</p>
+                  <p className="text-xs font-extrabold text-[var(--color-brand-chocolate)] mt-0.5">{formatPrice(product.price)}</p>
+                  <span className="text-[10px] text-emerald-600 dark:text-emerald-400 font-semibold">This item</span>
                 </div>
               </div>
 
-              <span className="text-gray-400 font-bold text-xl">+</span>
+              <span className="text-[var(--color-brand-muted)] font-bold text-xl">+</span>
 
               {/* Complementary Add-on */}
               <div className="flex items-center gap-3">
-                <div className="w-20 h-20 rounded-xl bg-[var(--color-brand-cream)] flex items-center justify-center text-3xl border border-gray-200">
+                <div className="w-20 h-20 rounded-xl bg-[var(--color-brand-surface-elevated)] flex items-center justify-center text-3xl border border-[var(--color-brand-border)]">
                   🕯️
                 </div>
                 <div>
-                  <p className="text-xs font-bold text-gray-900 max-w-[180px]">Sparkling Birthday Candle Pack</p>
-                  <p className="text-xs font-extrabold text-gray-900 mt-0.5">₹50</p>
-                  <span className="text-[10px] text-gray-500">Party accessory</span>
+                  <p className="text-xs font-bold text-[var(--color-brand-chocolate)] max-w-[180px]">Sparkling Birthday Candle Pack</p>
+                  <p className="text-xs font-extrabold text-[var(--color-brand-chocolate)] mt-0.5">₹50</p>
+                  <span className="text-[10px] text-[var(--color-brand-muted)]">Party accessory</span>
                 </div>
               </div>
             </div>
 
             {/* Bundle Price and 1-Click Action */}
-            <div className="lg:border-l lg:border-gray-200 lg:pl-8 flex flex-col gap-2 w-full lg:w-auto">
-              <div className="text-xs text-gray-600">
+            <div className="lg:border-l lg:border-[var(--color-brand-border)] lg:pl-8 flex flex-col gap-2 w-full lg:w-auto">
+              <div className="text-xs text-[var(--color-brand-muted)]">
                 <span>Total Combo Price: </span>
-                <span className="font-heading text-xl font-extrabold text-gray-900 ml-1">
+                <span className="font-heading text-xl font-extrabold text-[var(--color-brand-chocolate)] ml-1">
                   {formatPrice(product.price + 50)}
                 </span>
               </div>
               <button
                 type="button"
                 onClick={handleAddCombo}
-                className="py-2.5 px-6 rounded-xl bg-[#FFD814] hover:bg-[#F7CA00] text-[#0F1111] font-bold text-xs shadow-xs border border-[#FCD200] transition-colors flex items-center justify-center gap-2"
+                className="py-2.5 px-6 rounded-xl bg-[#FFD814] hover:bg-[#F7CA00] text-[#0F1111] font-bold text-xs shadow-xs border border-[#FCD200] transition-colors flex items-center justify-center gap-2 cursor-pointer"
               >
                 <ShoppingCart size={15} /> Add both to Cart
               </button>
@@ -835,42 +835,42 @@ export default function ProductDetailPage() {
         </div>
 
         {/* Amazon-Style Product Specifications Table */}
-        <div className="mt-10 bg-white rounded-2xl p-6 sm:p-8 border border-gray-200 shadow-xs">
-          <h2 className="font-heading text-xl sm:text-2xl font-bold text-gray-900 mb-4">
+        <div className="mt-10 bg-[var(--color-brand-surface)] rounded-2xl p-6 sm:p-8 border border-[var(--color-brand-border)] shadow-xs">
+          <h2 className="font-heading text-xl sm:text-2xl font-bold text-[var(--color-brand-chocolate)] mb-4">
             Product Specifications & Details
           </h2>
           <div className="grid grid-cols-1 md:grid-cols-2 gap-x-8 gap-y-3 text-xs">
-            <div className="flex justify-between py-2 border-b border-gray-100">
-              <span className="text-gray-500 font-medium">Bake Type</span>
-              <span className="font-semibold text-gray-900">Handcrafted Small-Batch</span>
+            <div className="flex justify-between py-2 border-b border-[var(--color-brand-border)]">
+              <span className="text-[var(--color-brand-muted)] font-medium">Bake Type</span>
+              <span className="font-semibold text-[var(--color-brand-chocolate)]">Handcrafted Small-Batch</span>
             </div>
-            <div className="flex justify-between py-2 border-b border-gray-100">
-              <span className="text-gray-500 font-medium">Chocolate Source</span>
-              <span className="font-semibold text-gray-900">Pure Belgian Cocoa & Callebaut</span>
+            <div className="flex justify-between py-2 border-b border-[var(--color-brand-border)]">
+              <span className="text-[var(--color-brand-muted)] font-medium">Chocolate Source</span>
+              <span className="font-semibold text-[var(--color-brand-chocolate)]">Pure Belgian Cocoa & Callebaut</span>
             </div>
-            <div className="flex justify-between py-2 border-b border-gray-100">
-              <span className="text-gray-500 font-medium">Dairy Standard</span>
-              <span className="font-semibold text-gray-900">100% Real Dairy Cream & Butter</span>
+            <div className="flex justify-between py-2 border-b border-[var(--color-brand-border)]">
+              <span className="text-[var(--color-brand-muted)] font-medium">Dairy Standard</span>
+              <span className="font-semibold text-[var(--color-brand-chocolate)]">100% Real Dairy Cream & Butter</span>
             </div>
-            <div className="flex justify-between py-2 border-b border-gray-100">
-              <span className="text-gray-500 font-medium">Preservatives</span>
-              <span className="font-semibold text-emerald-700">Zero Synthetic Preservatives</span>
+            <div className="flex justify-between py-2 border-b border-[var(--color-brand-border)]">
+              <span className="text-[var(--color-brand-muted)] font-medium">Preservatives</span>
+              <span className="font-semibold text-emerald-600 dark:text-emerald-400">Zero Synthetic Preservatives</span>
             </div>
-            <div className="flex justify-between py-2 border-b border-gray-100">
-              <span className="text-gray-500 font-medium">Storage Instruction</span>
-              <span className="font-semibold text-gray-900">Keep refrigerated at 2°C – 5°C</span>
+            <div className="flex justify-between py-2 border-b border-[var(--color-brand-border)]">
+              <span className="text-[var(--color-brand-muted)] font-medium">Storage Instruction</span>
+              <span className="font-semibold text-[var(--color-brand-chocolate)]">Keep refrigerated at 2°C – 5°C</span>
             </div>
-            <div className="flex justify-between py-2 border-b border-gray-100">
-              <span className="text-gray-500 font-medium">Best Before</span>
-              <span className="font-semibold text-gray-900">48 hours from baking date</span>
+            <div className="flex justify-between py-2 border-b border-[var(--color-brand-border)]">
+              <span className="text-[var(--color-brand-muted)] font-medium">Best Before</span>
+              <span className="font-semibold text-[var(--color-brand-chocolate)]">48 hours from baking date</span>
             </div>
-            <div className="flex justify-between py-2 border-b border-gray-100">
-              <span className="text-gray-500 font-medium">Bakery Packaging</span>
-              <span className="font-semibold text-gray-900">Premium cake box with carry handle</span>
+            <div className="flex justify-between py-2 border-b border-[var(--color-brand-border)]">
+              <span className="text-[var(--color-brand-muted)] font-medium">Bakery Packaging</span>
+              <span className="font-semibold text-[var(--color-brand-chocolate)]">Premium cake box with carry handle</span>
             </div>
-            <div className="flex justify-between py-2 border-b border-gray-100">
-              <span className="text-gray-500 font-medium">Bakery Kitchen</span>
-              <span className="font-semibold text-gray-900 text-right max-w-md">{SHOP_ADDRESS}</span>
+            <div className="flex justify-between py-2 border-b border-[var(--color-brand-border)]">
+              <span className="text-[var(--color-brand-muted)] font-medium">Bakery Kitchen</span>
+              <span className="font-semibold text-[var(--color-brand-chocolate)] text-right max-w-md">{SHOP_ADDRESS}</span>
             </div>
           </div>
         </div>

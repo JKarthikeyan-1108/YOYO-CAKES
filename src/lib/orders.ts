@@ -276,16 +276,47 @@ export async function getAllOrders(viewer?: {
 
   if (isFirebaseConfigured && db && currentUser?.uid) {
     try {
-      const q = currentUser.isAdmin
-        ? query(collection(db, 'orders'), orderBy('createdAt', 'desc'))
-        : query(
+      if (currentUser.isAdmin) {
+        const snap = await getDocs(query(collection(db, 'orders'), orderBy('createdAt', 'desc')));
+        if (!snap.empty) {
+          return snap.docs.map((d) => d.data() as Order);
+        }
+      } else {
+        const merged = new Map<string, Order>();
+        const uidSnap = await getDocs(
+          query(
             collection(db, 'orders'),
             where('userId', '==', currentUser.uid),
             orderBy('createdAt', 'desc')
+          )
+        );
+        uidSnap.docs.forEach((d) => {
+          const data = d.data() as Order;
+          merged.set(data.id || d.id, data);
+        });
+
+        if (currentUser.phoneNumber) {
+          try {
+            const phoneSnap = await getDocs(
+              query(
+                collection(db, 'orders'),
+                where('verifiedPhone', '==', currentUser.phoneNumber)
+              )
+            );
+            phoneSnap.docs.forEach((d) => {
+              const data = d.data() as Order;
+              merged.set(data.id || d.id, data);
+            });
+          } catch {
+            // Optional secondary lookup when index/rules limit phone query
+          }
+        }
+
+        if (merged.size > 0) {
+          return Array.from(merged.values()).sort(
+            (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
           );
-      const snap = await getDocs(q);
-      if (!snap.empty) {
-        return snap.docs.map((d) => d.data() as Order);
+        }
       }
     } catch (e) {
       console.warn('Firestore fetch failed, using scoped local orders:', e);
@@ -462,7 +493,7 @@ export function getWhatsAppDispatchLink(order: Order): string {
     ? `\n🚴 Rider: *${order.dispatchDetails.riderName}* (${order.dispatchDetails.riderPhone || 'En route'})`
     : '';
 
-  const message = `Hello *${order.customer.name}*! 🍰\nYour YOYO CAKES order *#${order.id}* is now *${statusLabel}*!${riderInfo}\n\nItems: ${order.items.map((i) => `${i.name} (x${i.quantity})`).join(', ')}\nTotal: ₹${order.total}\n\nThank you for choosing YOYO CAKES! For assistance, contact +91 98401 23456.`;
+  const message = `Hello *${order.customer.name}*! 🍰\nYour YOYO CAKES order *#${order.id}* is now *${statusLabel}*!${riderInfo}\n\nItems: ${order.items.map((i) => `${i.name} (x${i.quantity})`).join(', ')}\nTotal: ₹${order.total}\n\nThank you for choosing YOYO CAKES! For assistance, contact +91 84288 55444.`;
 
   return `https://wa.me/${cleanPhone}?text=${encodeURIComponent(message)}`;
 }

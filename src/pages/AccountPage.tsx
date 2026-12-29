@@ -44,7 +44,7 @@ import {
 } from '@/services/firestoreService';
 import { addCustomerReview } from '@/services/reviewService';
 import { SHOP_NAME, SHOP_ADDRESS, SHOP_CITY, MAP_LINK } from '@/config/addresses';
-import { formatPrice } from '@/data/products';
+import { formatPrice, getCategoryFallbackImage } from '@/data/products';
 import toast from 'react-hot-toast';
 import { triggerHaptic } from '@/services/mobileService';
 
@@ -313,6 +313,38 @@ export default function AccountPage() {
     }
   };
 
+  if (!user) {
+    return (
+      <div className="min-h-[75vh] bg-[var(--color-brand-cream)] text-[var(--color-brand-chocolate)] flex items-center justify-center px-4 py-12">
+        <div className="max-w-md w-full bg-[var(--color-brand-surface)] border border-[var(--color-brand-border)] rounded-3xl p-8 text-center shadow-lg">
+          <div className="w-16 h-16 rounded-full bg-[var(--color-brand-surface-elevated)] border border-[var(--color-brand-border)] flex items-center justify-center mx-auto mb-4 text-[var(--color-brand-primary-dark)] dark:text-[var(--color-brand-primary)]">
+            <User size={28} />
+          </div>
+          <h1 className="font-heading text-2xl font-black text-[var(--color-brand-chocolate)] mb-2">
+            Sign in to View Orders &amp; Account
+          </h1>
+          <p className="text-xs text-[var(--color-brand-muted)] leading-relaxed mb-6">
+            Access your past cake orders, invoices, saved addresses, and patisserie preferences. Guests can still order directly at checkout without signing in.
+          </p>
+          <div className="flex flex-col sm:flex-row gap-3">
+            <Link
+              to="/login?redirect=/account"
+              className="flex-1 py-3 px-4 rounded-xl bg-[var(--color-brand-primary-dark)] hover:bg-[var(--color-brand-chocolate)] text-white text-xs font-bold transition-colors text-center"
+            >
+              Sign in / Register
+            </Link>
+            <Link
+              to="/track"
+              className="py-3 px-4 rounded-xl bg-[var(--color-brand-surface-elevated)] hover:bg-[var(--color-brand-cream-dark)] text-[var(--color-brand-chocolate)] border border-[var(--color-brand-border)] text-xs font-bold transition-colors text-center"
+            >
+              Track Order ID
+            </Link>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className="bg-[var(--color-brand-cream)] text-[var(--color-brand-chocolate)] min-h-screen py-8 font-sans transition-colors">
       <div className="container-main max-w-6xl px-4">
@@ -521,7 +553,7 @@ export default function AccountPage() {
             <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 mb-6 pb-4 border-b border-[var(--color-brand-border)]">
               <div>
                 <h2 className="font-heading text-xl sm:text-2xl font-extrabold text-[var(--color-brand-chocolate)]">Your Past Orders</h2>
-                <p className="text-xs text-gray-500 mt-0.5">
+                <p className="text-xs text-[var(--color-brand-muted)] mt-0.5">
                   View and manage celebration orders, download tax invoices, or buy treats again.
                 </p>
               </div>
@@ -529,37 +561,37 @@ export default function AccountPage() {
               {/* Order Search & Filter */}
               <div className="flex flex-wrap items-center gap-2.5 w-full sm:w-auto">
                 <div className="relative flex-1 sm:w-64">
-                  <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
+                  <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-[var(--color-brand-muted)]" />
                   <input
                     type="text"
                     value={orderSearchQuery}
                     onChange={(e) => setOrderSearchQuery(e.target.value)}
                     placeholder="Search all orders by ID..."
-                    className="w-full pl-8 pr-3 py-2 text-xs border border-gray-300 rounded-lg outline-none focus:border-[#FF9900]"
+                    className="w-full pl-8 pr-3 py-2 text-xs bg-[var(--color-brand-surface-elevated)] text-[var(--color-brand-chocolate)] border border-[var(--color-brand-border)] rounded-lg outline-none focus:border-[var(--color-brand-primary)]"
                   />
                 </div>
 
-                <div className="flex bg-gray-100 p-0.5 rounded-lg border border-gray-200 text-xs">
+                <div className="flex bg-[var(--color-brand-surface-elevated)] p-0.5 rounded-lg border border-[var(--color-brand-border)] text-xs">
                   <button
                     onClick={() => setOrderFilter('all')}
-                    className={`px-3 py-1.5 rounded-md font-bold transition-all ${
-                      orderFilter === 'all' ? 'bg-white shadow-2xs text-[#0F1111]' : 'text-gray-600 hover:text-black'
+                    className={`px-3 py-1.5 rounded-md font-bold transition-all cursor-pointer ${
+                      orderFilter === 'all' ? 'bg-[var(--color-brand-surface)] shadow-2xs text-[var(--color-brand-chocolate)]' : 'text-[var(--color-brand-muted)] hover:text-[var(--color-brand-chocolate)]'
                     }`}
                   >
                     All
                   </button>
                   <button
                     onClick={() => setOrderFilter('in_progress')}
-                    className={`px-3 py-1.5 rounded-md font-bold transition-all ${
-                      orderFilter === 'in_progress' ? 'bg-white shadow-2xs text-[#0F1111]' : 'text-gray-600 hover:text-black'
+                    className={`px-3 py-1.5 rounded-md font-bold transition-all cursor-pointer ${
+                      orderFilter === 'in_progress' ? 'bg-[var(--color-brand-surface)] shadow-2xs text-[var(--color-brand-chocolate)]' : 'text-[var(--color-brand-muted)] hover:text-[var(--color-brand-chocolate)]'
                     }`}
                   >
                     Active
                   </button>
                   <button
                     onClick={() => setOrderFilter('delivered')}
-                    className={`px-3 py-1.5 rounded-md font-bold transition-all ${
-                      orderFilter === 'delivered' ? 'bg-white shadow-2xs text-[#0F1111]' : 'text-gray-600 hover:text-black'
+                    className={`px-3 py-1.5 rounded-md font-bold transition-all cursor-pointer ${
+                      orderFilter === 'delivered' ? 'bg-[var(--color-brand-surface)] shadow-2xs text-[var(--color-brand-chocolate)]' : 'text-[var(--color-brand-muted)] hover:text-[var(--color-brand-chocolate)]'
                     }`}
                   >
                     Completed
@@ -570,13 +602,13 @@ export default function AccountPage() {
 
             {filteredOrders.length === 0 ? (
               <div className="text-center py-16">
-                <div className="w-16 h-16 rounded-full bg-gray-100 flex items-center justify-center mx-auto mb-3 text-gray-400">
+                <div className="w-16 h-16 rounded-full bg-[var(--color-brand-surface-elevated)] border border-[var(--color-brand-border)] flex items-center justify-center mx-auto mb-3 text-[var(--color-brand-muted)]">
                   <Package size={32} />
                 </div>
-                <h3 className="font-heading text-lg font-bold text-gray-800 mb-1">
+                <h3 className="font-heading text-lg font-bold text-[var(--color-brand-chocolate)] mb-1">
                   {orderSearchQuery ? 'No orders match your search' : "You haven't placed any orders yet"}
                 </h3>
-                <p className="text-xs text-gray-500 max-w-sm mx-auto mb-6">
+                <p className="text-xs text-[var(--color-brand-muted)] max-w-sm mx-auto mb-6">
                   {orderSearchQuery
                     ? 'Try searching with a different order ID or cake name.'
                     : 'Check out our 27 fresh handcrafted celebration cakes, brownies, and mini jar cakes.'}
@@ -596,16 +628,16 @@ export default function AccountPage() {
                   return (
                     <div
                       key={order.id}
-                      className="border border-gray-200 rounded-2xl overflow-hidden hover:border-gray-300 hover:shadow-sm transition-all"
+                      className="border border-[var(--color-brand-border)] bg-[var(--color-brand-surface)] rounded-2xl overflow-hidden hover:border-[var(--color-brand-primary)]/60 hover:shadow-sm transition-all"
                     >
-                      {/* Amazon-Style Order Card Header */}
-                      <div className="bg-gray-50 border-b border-gray-200 px-5 py-3.5 flex flex-wrap items-center justify-between gap-4 text-xs">
-                        <div className="flex flex-wrap items-center gap-6 text-gray-600">
+                      {/* Order Card Header */}
+                      <div className="bg-[var(--color-brand-surface-elevated)] border-b border-[var(--color-brand-border)] px-5 py-3.5 flex flex-wrap items-center justify-between gap-4 text-xs">
+                        <div className="flex flex-wrap items-center gap-6 text-[var(--color-brand-muted)]">
                           <div>
-                            <span className="block text-[10px] text-gray-400 uppercase font-semibold">
+                            <span className="block text-[10px] text-[var(--color-brand-muted)] uppercase font-semibold">
                               Order Placed
                             </span>
-                            <span className="font-bold text-gray-800">
+                            <span className="font-bold text-[var(--color-brand-chocolate)]">
                               {new Date(order.createdAt).toLocaleDateString('en-IN', {
                                 day: 'numeric',
                                 month: 'short',
@@ -614,30 +646,30 @@ export default function AccountPage() {
                             </span>
                           </div>
                           <div>
-                            <span className="block text-[10px] text-gray-400 uppercase font-semibold">
+                            <span className="block text-[10px] text-[var(--color-brand-muted)] uppercase font-semibold">
                               Total
                             </span>
-                            <span className="font-extrabold text-[#0F1111]">
+                            <span className="font-extrabold text-[var(--color-brand-chocolate)]">
                               {formatPrice(order.total)}
                             </span>
                           </div>
                           <div>
-                            <span className="block text-[10px] text-gray-400 uppercase font-semibold">
-                              Ship To
+                            <span className="block text-[10px] text-[var(--color-brand-muted)] uppercase font-semibold">
+                              Pickup Customer
                             </span>
-                            <span className="font-bold text-gray-800">
+                            <span className="font-bold text-[var(--color-brand-chocolate)]">
                               {order.customer.name}
                             </span>
                           </div>
                         </div>
 
                         <div className="flex items-center gap-3">
-                          <span className="font-mono text-gray-500 text-[11px]">
-                            ORDER # <span className="font-bold text-gray-800">{order.id}</span>
+                          <span className="font-mono text-[var(--color-brand-muted)] text-[11px]">
+                            ORDER # <span className="font-bold text-[var(--color-brand-chocolate)]">{order.id}</span>
                           </span>
                           <Link
                             to={`/order/${order.id}`}
-                            className="text-[#007185] hover:text-[#C7511F] hover:underline font-bold"
+                            className="text-[var(--color-brand-primary-dark)] dark:text-[var(--color-brand-primary)] hover:underline font-bold"
                           >
                             View Order Details
                           </Link>
@@ -647,17 +679,17 @@ export default function AccountPage() {
                       {/* Order Body & Stepper */}
                       <div className="p-5 sm:p-6">
                         {/* Fulfillment Stepper */}
-                        <div className="mb-6 pb-6 border-b border-gray-100">
+                        <div className="mb-6 pb-6 border-b border-[var(--color-brand-border)]">
                           <div className="flex items-center justify-between mb-3">
-                            <span className="text-sm font-bold text-gray-900 flex items-center gap-1.5">
+                            <span className="text-sm font-bold text-[var(--color-brand-chocolate)] flex items-center gap-1.5">
                               {order.orderStatus === 'delivered' ? (
-                                <CheckCircle2 size={16} className="text-[#007600]" />
+                                <CheckCircle2 size={16} className="text-emerald-600 dark:text-emerald-400" />
                               ) : (
-                                <Store size={16} className="text-amber-600" />
+                                <Store size={16} className="text-amber-600 dark:text-amber-400" />
                               )}
                               Status: <span className="capitalize">{order.orderStatus === 'delivered' ? 'Collected' : order.orderStatus === 'out_for_delivery' ? 'Ready for Pickup' : order.orderStatus.replace('_', ' ')}</span>
                             </span>
-                            <span className="text-xs text-gray-500">
+                            <span className="text-xs text-[var(--color-brand-muted)]">
                               Bakery Kitchen Pickup (₹0 Free)
                             </span>
                           </div>
@@ -671,7 +703,7 @@ export default function AccountPage() {
                                   return (
                                     <li
                                       key={label}
-                                      className={`step ${isDone ? 'step-primary font-bold' : 'text-gray-400 font-medium'}`}
+                                      className={`step ${isDone ? 'step-primary font-bold' : 'text-[var(--color-brand-muted)] font-medium'}`}
                                       data-content={isDone ? '✓' : String(sIdx + 1)}
                                     >
                                       {label}
@@ -683,25 +715,28 @@ export default function AccountPage() {
                           </div>
                         </div>
 
-                        {/* Order Items & Buy Again Buttons */}
+                        {/* Order Items & Action Buttons */}
                         <div className="flex flex-col lg:flex-row items-start lg:items-center justify-between gap-6">
                           <div className="space-y-3 flex-1">
                             {order.items.map((item, idx) => (
                               <div key={idx} className="flex items-center gap-4">
-                                <div className="w-14 h-14 rounded-lg bg-gray-100 overflow-hidden border border-gray-200 flex-shrink-0">
+                                <div className="w-14 h-14 rounded-lg bg-[var(--color-brand-surface-elevated)] overflow-hidden border border-[var(--color-brand-border)] flex-shrink-0">
                                   <img
-                                    src={`/images/categories/cakes.jpg`}
+                                    src={item.image || getCategoryFallbackImage(item.category)}
                                     alt={item.name}
                                     className="w-full h-full object-cover"
+                                    onError={(e) => {
+                                      (e.currentTarget as HTMLImageElement).src = getCategoryFallbackImage(item.category);
+                                    }}
                                   />
                                 </div>
                                 <div className="flex-1 min-w-0">
-                                  <h4 className="font-bold text-sm text-[#0F1111] line-clamp-1">
+                                  <h4 className="font-bold text-sm text-[var(--color-brand-chocolate)] line-clamp-1">
                                     {item.name}
                                   </h4>
-                                  <div className="text-xs text-gray-500">
-                                    Qty: <span className="font-semibold text-gray-800">{item.quantity}</span> •{' '}
-                                    <span className="font-bold text-gray-800">{formatPrice(item.price)}</span>
+                                  <div className="text-xs text-[var(--color-brand-muted)]">
+                                    Qty: <span className="font-semibold text-[var(--color-brand-chocolate)]">{item.quantity}</span> •{' '}
+                                    <span className="font-bold text-[var(--color-brand-chocolate)]">{formatPrice(item.price)}</span>
                                   </div>
                                 </div>
                               </div>
@@ -749,11 +784,11 @@ export default function AccountPage() {
 
         {/* Tab 2: Addresses */}
         {activeTab === 'addresses' && (
-          <div className="bg-white rounded-2xl shadow-xs border border-gray-200 p-6 sm:p-8 animate-fade-in">
-            <div className="flex items-center justify-between mb-6 pb-4 border-b border-gray-200">
+          <div className="bg-[var(--color-brand-surface)] rounded-2xl shadow-xs border border-[var(--color-brand-border)] p-6 sm:p-8 animate-fade-in">
+            <div className="flex items-center justify-between mb-6 pb-4 border-b border-[var(--color-brand-border)]">
               <div>
-                <h2 className="font-heading text-2xl font-extrabold text-[#0F1111]">Your Addresses</h2>
-                <p className="text-xs text-gray-500 mt-0.5">
+                <h2 className="font-heading text-2xl font-extrabold text-[var(--color-brand-chocolate)]">Your Addresses</h2>
+                <p className="text-xs text-[var(--color-brand-muted)] mt-0.5">
                   Saved addresses for customer billing, pre-orders, and celebration contacts.
                 </p>
               </div>
@@ -776,53 +811,53 @@ export default function AccountPage() {
                   setEditingAddress(null);
                   setShowAddressModal(true);
                 }}
-                className="h-56 border-2 border-dashed border-gray-300 hover:border-[#FF9900] hover:bg-amber-50/20 rounded-2xl flex flex-col items-center justify-center p-6 text-gray-500 hover:text-gray-800 transition-all group cursor-pointer"
+                className="h-56 border-2 border-dashed border-[var(--color-brand-border)] hover:border-[var(--color-brand-primary)] hover:bg-[var(--color-brand-surface-elevated)] rounded-2xl flex flex-col items-center justify-center p-6 text-[var(--color-brand-muted)] hover:text-[var(--color-brand-chocolate)] transition-all group cursor-pointer"
               >
-                <div className="w-12 h-12 rounded-full bg-gray-100 group-hover:bg-amber-100 flex items-center justify-center text-gray-400 group-hover:text-amber-700 mb-2 transition-colors">
+                <div className="w-12 h-12 rounded-full bg-[var(--color-brand-surface-elevated)] group-hover:bg-[var(--color-brand-primary)]/20 flex items-center justify-center text-[var(--color-brand-muted)] group-hover:text-[var(--color-brand-primary-dark)] dark:group-hover:text-[var(--color-brand-primary)] mb-2 transition-colors">
                   <Plus size={24} />
                 </div>
                 <span className="font-bold text-sm">Add New Address</span>
-                <span className="text-[11px] text-gray-400 mt-0.5">With interactive Google Map</span>
+                <span className="text-[11px] text-[var(--color-brand-muted)] mt-0.5">With interactive Google Map</span>
               </button>
 
               {addresses.map((addr) => (
                 <div
                   key={addr.id}
-                  className="p-5 border border-gray-200 rounded-2xl relative hover:border-gray-300 hover:shadow-xs transition-all bg-white flex flex-col justify-between"
+                  className="p-5 border border-[var(--color-brand-border)] rounded-2xl relative hover:border-[var(--color-brand-primary)]/60 hover:shadow-xs transition-all bg-[var(--color-brand-surface-elevated)] flex flex-col justify-between"
                 >
                   <div>
                     <div className="flex justify-between items-start mb-2">
-                      <h4 className="font-extrabold text-sm text-[#0F1111]">
+                      <h4 className="font-extrabold text-sm text-[var(--color-brand-chocolate)]">
                         {addr.recipientName || addr.name}
                       </h4>
                       {addr.isDefault && (
-                        <span className="text-[10px] bg-green-50 text-green-700 px-2 py-0.5 rounded-full font-bold">
+                        <span className="text-[10px] bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 px-2 py-0.5 rounded-full font-bold">
                           Default
                         </span>
                       )}
                     </div>
-                    <p className="text-xs text-gray-700 font-medium leading-relaxed mb-1">
+                    <p className="text-xs text-[var(--color-brand-chocolate-light)] font-medium leading-relaxed mb-1">
                       {addr.addressLine1 || addr.addressLine}
                       {addr.addressLine2 && `, ${addr.addressLine2}`}
                     </p>
-                    <p className="text-xs text-gray-500 mb-2">
+                    <p className="text-xs text-[var(--color-brand-muted)] mb-2">
                       {addr.locality ? `${addr.locality}, ` : ''}{addr.city} – {addr.postalCode || addr.pincode}
                     </p>
-                    <p className="text-xs text-gray-600 font-mono">
+                    <p className="text-xs text-[var(--color-brand-chocolate-light)] font-mono">
                       📞 {addr.phone}
                     </p>
 
                     {typeof addr.latitude === 'number' && (
-                      <div className="mt-2.5 pt-2 border-t border-gray-100 flex items-center justify-between">
-                        <span className="inline-flex items-center gap-1 text-[10px] font-mono font-medium text-gray-600 bg-gray-50 border border-gray-200 px-2 py-0.5 rounded">
-                          <MapPin size={10} className="text-amber-700" />
+                      <div className="mt-2.5 pt-2 border-t border-[var(--color-brand-border)] flex items-center justify-between">
+                        <span className="inline-flex items-center gap-1 text-[10px] font-mono font-medium text-[var(--color-brand-muted)] bg-[var(--color-brand-surface)] border border-[var(--color-brand-border)] px-2 py-0.5 rounded">
+                          <MapPin size={10} className="text-amber-600 dark:text-amber-400" />
                           {addr.latitude.toFixed(4)}, {addr.longitude?.toFixed(4)}
                         </span>
                         <a
                           href={`https://www.google.com/maps?q=${addr.latitude},${addr.longitude}`}
                           target="_blank"
                           rel="noreferrer"
-                          className="inline-flex items-center gap-0.5 text-[11px] font-bold text-amber-800 hover:text-amber-950 hover:underline"
+                          className="inline-flex items-center gap-0.5 text-[11px] font-bold text-[var(--color-brand-primary-dark)] dark:text-[var(--color-brand-primary)] hover:underline"
                         >
                           <span>Map</span>
                           <ExternalLink size={10} />
@@ -831,25 +866,25 @@ export default function AccountPage() {
                     )}
 
                     {addr.deliveryInstructions && (
-                      <p className="text-[11px] text-gray-500 italic mt-2 bg-gray-50 p-1.5 rounded">
+                      <p className="text-[11px] text-[var(--color-brand-muted)] italic mt-2 bg-[var(--color-brand-surface)] p-1.5 rounded border border-[var(--color-brand-border)]">
                         Note: "{addr.deliveryInstructions}"
                       </p>
                     )}
                   </div>
 
-                  <div className="pt-4 border-t border-gray-100 mt-4 flex items-center justify-between text-xs">
+                  <div className="pt-4 border-t border-[var(--color-brand-border)] mt-4 flex items-center justify-between text-xs">
                     <button
                       onClick={() => {
                         setEditingAddress(addr);
                         setShowAddressModal(true);
                       }}
-                      className="text-amber-800 hover:text-amber-950 flex items-center gap-1 font-semibold text-xs cursor-pointer"
+                      className="text-[var(--color-brand-primary-dark)] dark:text-[var(--color-brand-primary)] hover:underline flex items-center gap-1 font-semibold text-xs cursor-pointer"
                     >
                       <Edit2 size={12} /> Edit
                     </button>
                     <button
                       onClick={() => handleDeleteAddress(addr.id)}
-                      className="text-red-600 hover:text-red-800 hover:underline flex items-center gap-1 font-semibold cursor-pointer"
+                      className="text-red-600 dark:text-red-400 hover:underline flex items-center gap-1 font-semibold cursor-pointer"
                     >
                       <Trash2 size={12} /> Remove
                     </button>
@@ -862,53 +897,53 @@ export default function AccountPage() {
 
         {/* Tab 3: Login & Security */}
         {activeTab === 'profile' && (
-          <div className="bg-white rounded-2xl shadow-xs border border-gray-200 p-6 sm:p-8 animate-fade-in max-w-2xl">
-            <h2 className="font-heading text-2xl font-extrabold text-[#0F1111] mb-1">
+          <div className="bg-[var(--color-brand-surface)] rounded-2xl shadow-xs border border-[var(--color-brand-border)] p-6 sm:p-8 animate-fade-in max-w-2xl">
+            <h2 className="font-heading text-2xl font-extrabold text-[var(--color-brand-chocolate)] mb-1">
               Login & Security
             </h2>
-            <p className="text-xs text-gray-500 mb-6">
+            <p className="text-xs text-[var(--color-brand-muted)] mb-6">
               Manage your personal credentials, contact numbers, and security settings.
             </p>
 
             <form onSubmit={handleSaveProfile} className="space-y-4">
               <div>
-                <label className="block text-xs font-bold text-gray-700 mb-1">Display Name</label>
+                <label className="block text-xs font-bold text-[var(--color-brand-chocolate)] mb-1">Display Name</label>
                 <input
                   type="text"
                   value={profileName}
                   onChange={(e) => setProfileName(e.target.value)}
-                  className="w-full px-3.5 py-2.5 text-xs border border-gray-300 rounded-lg outline-none focus:border-[#FF9900]"
+                  className="w-full px-3.5 py-2.5 text-xs bg-[var(--color-brand-surface-elevated)] text-[var(--color-brand-chocolate)] border border-[var(--color-brand-border)] rounded-lg outline-none focus:border-[var(--color-brand-primary)]"
                 />
               </div>
 
               <div>
-                <label className="block text-xs font-bold text-gray-700 mb-1">Email Address</label>
+                <label className="block text-xs font-bold text-[var(--color-brand-chocolate)] mb-1">Email Address</label>
                 <input
                   type="email"
                   readOnly
                   value={user?.email || 'guest@yoyocakes.com'}
-                  className="w-full px-3.5 py-2.5 text-xs border border-gray-200 bg-gray-50 text-gray-500 rounded-lg cursor-not-allowed"
+                  className="w-full px-3.5 py-2.5 text-xs border border-[var(--color-brand-border)] bg-[var(--color-brand-surface-elevated)] text-[var(--color-brand-muted)] rounded-lg cursor-not-allowed"
                 />
-                <span className="text-[11px] text-gray-400 mt-0.5 block">
+                <span className="text-[11px] text-[var(--color-brand-muted)] mt-0.5 block">
                   Verified with Firebase Authentication
                 </span>
               </div>
 
               <div>
-                <label className="block text-xs font-bold text-gray-700 mb-1">Mobile Phone</label>
+                <label className="block text-xs font-bold text-[var(--color-brand-chocolate)] mb-1">Mobile Phone</label>
                 <input
                   type="tel"
                   value={profilePhone}
                   onChange={(e) => setProfilePhone(e.target.value)}
                   placeholder="+91 9876543210"
-                  className="w-full px-3.5 py-2.5 text-xs border border-gray-300 rounded-lg outline-none focus:border-[#FF9900]"
+                  className="w-full px-3.5 py-2.5 text-xs bg-[var(--color-brand-surface-elevated)] text-[var(--color-brand-chocolate)] border border-[var(--color-brand-border)] rounded-lg outline-none focus:border-[var(--color-brand-primary)]"
                 />
               </div>
 
               <div className="pt-2">
                 <button
                   type="submit"
-                  className="px-6 py-2.5 bg-[#FFD814] hover:bg-[#F7CA00] text-[#0F1111] font-bold text-xs rounded-full shadow-2xs"
+                  className="px-6 py-2.5 bg-[#FFD814] hover:bg-[#F7CA00] text-[#0F1111] font-bold text-xs rounded-full shadow-2xs cursor-pointer"
                 >
                   Save Profile Changes
                 </button>
@@ -919,11 +954,11 @@ export default function AccountPage() {
 
         {/* Tab 4: Customer Support / Bakery Concierge */}
         {activeTab === 'support' && (
-          <div className="bg-white rounded-2xl shadow-xs border border-gray-200 p-6 sm:p-8 animate-fade-in">
-            <h2 className="font-heading text-2xl font-extrabold text-[#0F1111] mb-1">
+          <div className="bg-[var(--color-brand-surface)] rounded-2xl shadow-xs border border-[var(--color-brand-border)] p-6 sm:p-8 animate-fade-in">
+            <h2 className="font-heading text-2xl font-extrabold text-[var(--color-brand-chocolate)] mb-1">
               Bakery Customer Service & Support
             </h2>
-            <p className="text-xs text-gray-500 mb-6">
+            <p className="text-xs text-[var(--color-brand-muted)] mb-6">
               Connect directly with our head master bakers in {SHOP_CITY} for custom cake requests or order questions.
             </p>
 
@@ -932,49 +967,49 @@ export default function AccountPage() {
                 href="https://wa.me/918428855444"
                 target="_blank"
                 rel="noopener noreferrer"
-                className="p-5 rounded-xl border border-gray-200 hover:border-[#25D366] hover:bg-green-50/30 transition-all text-center group"
+                className="p-5 rounded-xl border border-[var(--color-brand-border)] bg-[var(--color-brand-surface-elevated)] hover:border-[#25D366] transition-all text-center group"
               >
                 <div className="w-12 h-12 rounded-full bg-[#25D366] text-white flex items-center justify-center mx-auto mb-3 shadow-2xs group-hover:scale-105 transition-transform">
                   <MessageCircle size={24} />
                 </div>
-                <h4 className="font-bold text-sm text-gray-900 mb-1">WhatsApp Bakery Concierge</h4>
-                <p className="text-xs text-gray-500 mb-2">Instant responses in ~2 minutes</p>
-                <span className="text-xs font-bold text-[#128C7E] group-hover:underline">
+                <h4 className="font-bold text-sm text-[var(--color-brand-chocolate)] mb-1">WhatsApp Bakery Concierge</h4>
+                <p className="text-xs text-[var(--color-brand-muted)] mb-2">Instant responses in ~2 minutes</p>
+                <span className="text-xs font-bold text-emerald-600 dark:text-emerald-400 group-hover:underline">
                   Chat Now (+91 84288 55444)
                 </span>
               </a>
 
               <a
                 href="tel:+918428855444"
-                className="p-5 rounded-xl border border-gray-200 hover:border-blue-400 hover:bg-blue-50/30 transition-all text-center group"
+                className="p-5 rounded-xl border border-[var(--color-brand-border)] bg-[var(--color-brand-surface-elevated)] hover:border-[var(--color-brand-primary)] transition-all text-center group"
               >
                 <div className="w-12 h-12 rounded-full bg-[#232F3E] text-white flex items-center justify-center mx-auto mb-3 shadow-2xs group-hover:scale-105 transition-transform">
                   <Phone size={24} />
                 </div>
-                <h4 className="font-bold text-sm text-gray-900 mb-1">Kitchen Hotline</h4>
-                <p className="text-xs text-gray-500 mb-2">Direct kitchen assistance</p>
-                <span className="text-xs font-bold text-[#007185] group-hover:underline">
+                <h4 className="font-bold text-sm text-[var(--color-brand-chocolate)] mb-1">Kitchen Hotline</h4>
+                <p className="text-xs text-[var(--color-brand-muted)] mb-2">Direct kitchen assistance</p>
+                <span className="text-xs font-bold text-[var(--color-brand-primary-dark)] dark:text-[var(--color-brand-primary)] group-hover:underline">
                   Call +91 84288 55444
                 </span>
               </a>
 
               <Link
                 to="/faq"
-                className="p-5 rounded-xl border border-gray-200 hover:border-amber-400 hover:bg-amber-50/30 transition-all text-center group"
+                className="p-5 rounded-xl border border-[var(--color-brand-border)] bg-[var(--color-brand-surface-elevated)] hover:border-amber-400 transition-all text-center group"
               >
                 <div className="w-12 h-12 rounded-full bg-[#FFD814] text-[#0F1111] flex items-center justify-center mx-auto mb-3 shadow-2xs group-hover:scale-105 transition-transform">
                   <Headphones size={24} />
                 </div>
-                <h4 className="font-bold text-sm text-gray-900 mb-1">FAQs & Policies</h4>
-                <p className="text-xs text-gray-500 mb-2">Shelf life, eggless & pickup FAQs</p>
-                <span className="text-xs font-bold text-[#007185] group-hover:underline">
+                <h4 className="font-bold text-sm text-[var(--color-brand-chocolate)] mb-1">FAQs & Policies</h4>
+                <p className="text-xs text-[var(--color-brand-muted)] mb-2">Shelf life, eggless & pickup FAQs</p>
+                <span className="text-xs font-bold text-[var(--color-brand-primary-dark)] dark:text-[var(--color-brand-primary)] group-hover:underline">
                   View FAQs
                 </span>
               </Link>
             </div>
 
-            <div className="p-5 rounded-xl bg-gray-50 border border-gray-200 text-xs text-gray-600 space-y-2">
-              <div className="font-bold text-sm text-[#0F1111] mb-1">
+            <div className="p-5 rounded-xl bg-[var(--color-brand-surface-elevated)] border border-[var(--color-brand-border)] text-xs text-[var(--color-brand-chocolate-light)] space-y-2">
+              <div className="font-bold text-sm text-[var(--color-brand-chocolate)] mb-1">
                 {SHOP_NAME} Bakery Shop &amp; Pickup Counter
               </div>
               <p>📍 {SHOP_ADDRESS}</p>
@@ -983,7 +1018,7 @@ export default function AccountPage() {
                   href={MAP_LINK}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="inline-flex items-center gap-1 font-bold text-[#007185] hover:underline"
+                  className="inline-flex items-center gap-1 font-bold text-[var(--color-brand-primary-dark)] dark:text-[var(--color-brand-primary)] hover:underline"
                 >
                   <ExternalLink size={12} /> Get directions
                 </a>
@@ -995,21 +1030,21 @@ export default function AccountPage() {
 
         {/* Tab 5: Preferences */}
         {activeTab === 'settings' && (
-          <div className="bg-white rounded-2xl shadow-xs border border-gray-200 p-6 sm:p-8 animate-fade-in max-w-xl">
-            <h2 className="font-heading text-2xl font-extrabold text-[#0F1111] mb-1">
+          <div className="bg-[var(--color-brand-surface)] rounded-2xl shadow-xs border border-[var(--color-brand-border)] p-6 sm:p-8 animate-fade-in max-w-xl">
+            <h2 className="font-heading text-2xl font-extrabold text-[var(--color-brand-chocolate)] mb-1">
               Account Preferences & Alerts
             </h2>
-            <p className="text-xs text-gray-500 mb-6">
-              Configure how you receive order baking milestones, dispatch notifications, and receipts.
+            <p className="text-xs text-[var(--color-brand-muted)] mb-6">
+              Configure how you receive order baking milestones, counter pickup notifications, and receipts.
             </p>
 
             <form onSubmit={handleSaveSettings} className="space-y-4">
               {/* Theme Preference */}
-              <div className="p-4 border rounded-xl border-gray-200 bg-[var(--color-brand-surface)] space-y-2.5">
-                <span className="text-xs font-bold text-gray-900 block">
+              <div className="p-4 border rounded-xl border-[var(--color-brand-border)] bg-[var(--color-brand-surface-elevated)] space-y-2.5">
+                <span className="text-xs font-bold text-[var(--color-brand-chocolate)] block">
                   Website Theme & Color Appearance
                 </span>
-                <span className="text-[11px] text-gray-500 block">
+                <span className="text-[11px] text-[var(--color-brand-muted)] block">
                   Choose your preferred theme across the entire bakery storefront, product catalog, cart, and dashboard.
                 </span>
                 <div className="grid grid-cols-3 gap-2 pt-1">
@@ -1027,8 +1062,8 @@ export default function AccountPage() {
                       }}
                       className={`p-2.5 rounded-xl border text-xs font-bold flex flex-col items-center justify-center gap-1.5 transition-all cursor-pointer ${
                         settings.theme === id
-                          ? 'border-[var(--color-brand-primary-dark)] bg-amber-50 text-[var(--color-brand-chocolate)] shadow-xs ring-2 ring-[var(--color-brand-primary-dark)]/20'
-                          : 'border-gray-200 hover:bg-gray-50 text-gray-700'
+                          ? 'border-[var(--color-brand-primary-dark)] bg-[var(--color-brand-primary)]/15 text-[var(--color-brand-chocolate)] shadow-xs ring-2 ring-[var(--color-brand-primary-dark)]/20'
+                          : 'border-[var(--color-brand-border)] bg-[var(--color-brand-surface)] hover:bg-[var(--color-brand-cream-dark)] text-[var(--color-brand-chocolate)]'
                       }`}
                     >
                       <Icon size={16} />
@@ -1038,7 +1073,7 @@ export default function AccountPage() {
                 </div>
               </div>
 
-              <label className="flex items-start gap-3 p-3.5 border rounded-xl border-gray-200 cursor-pointer hover:bg-gray-50">
+              <label className="flex items-start gap-3 p-3.5 border rounded-xl border-[var(--color-brand-border)] bg-[var(--color-brand-surface-elevated)] cursor-pointer hover:border-[var(--color-brand-primary)]/50">
                 <input
                   type="checkbox"
                   checked={settings.emailNotifications}
@@ -1048,16 +1083,16 @@ export default function AccountPage() {
                   className="rounded text-[#FF9900] focus:ring-[#FF9900] mt-0.5"
                 />
                 <div>
-                  <span className="text-xs font-bold text-gray-900 block">
+                  <span className="text-xs font-bold text-[var(--color-brand-chocolate)] block">
                     Email Invoices & Receipts
                   </span>
-                  <span className="text-[11px] text-gray-500">
+                  <span className="text-[11px] text-[var(--color-brand-muted)]">
                     Receive detailed PDF receipts for every confirmed order.
                   </span>
                 </div>
               </label>
 
-              <label className="flex items-start gap-3 p-3.5 border rounded-xl border-gray-200 cursor-pointer hover:bg-gray-50">
+              <label className="flex items-start gap-3 p-3.5 border rounded-xl border-[var(--color-brand-border)] bg-[var(--color-brand-surface-elevated)] cursor-pointer hover:border-[var(--color-brand-primary)]/50">
                 <input
                   type="checkbox"
                   checked={settings.orderUpdates}
@@ -1067,16 +1102,16 @@ export default function AccountPage() {
                   className="rounded text-[#FF9900] focus:ring-[#FF9900] mt-0.5"
                 />
                 <div>
-                  <span className="text-xs font-bold text-gray-900 block">
+                  <span className="text-xs font-bold text-[var(--color-brand-chocolate)] block">
                     Baking & Kitchen Pickup Milestones
                   </span>
-                  <span className="text-[11px] text-gray-500">
+                  <span className="text-[11px] text-[var(--color-brand-muted)]">
                     Real-time status alerts when your cake enters the oven and is packed ready at counter.
                   </span>
                 </div>
               </label>
 
-              <label className="flex items-start gap-3 p-3.5 border rounded-xl border-gray-200 cursor-pointer hover:bg-gray-50">
+              <label className="flex items-start gap-3 p-3.5 border rounded-xl border-[var(--color-brand-border)] bg-[var(--color-brand-surface-elevated)] cursor-pointer hover:border-[var(--color-brand-primary)]/50">
                 <input
                   type="checkbox"
                   checked={settings.smsAlerts}
@@ -1086,11 +1121,11 @@ export default function AccountPage() {
                   className="rounded text-[#FF9900] focus:ring-[#FF9900] mt-0.5"
                 />
                 <div>
-                  <span className="text-xs font-bold text-gray-900 block">
+                  <span className="text-xs font-bold text-[var(--color-brand-chocolate)] block">
                     SMS & WhatsApp Alerts
                   </span>
-                  <span className="text-[11px] text-gray-500">
-                    Receive instant rider arrival notifications on your mobile phone.
+                  <span className="text-[11px] text-[var(--color-brand-muted)]">
+                    Receive instant baking &amp; counter pickup ready notifications on your mobile phone.
                   </span>
                 </div>
               </label>

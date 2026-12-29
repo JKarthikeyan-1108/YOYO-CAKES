@@ -186,27 +186,39 @@ export default function LiveTrackingPage() {
           <div className="bg-[var(--color-brand-surface)] border border-[var(--color-brand-border)] rounded-2xl p-12 text-center">
             <div className="w-10 h-10 border-3 border-[var(--color-brand-primary)] border-t-transparent rounded-full animate-spin mx-auto mb-3" />
             <p className="text-xs font-bold text-[var(--color-brand-chocolate)]">
-              Connecting to Live Swiggy/Zepto Telemetry Radar...
+              Checking Bakery Kitchen Status...
             </p>
           </div>
         )}
 
-        {/* Not Found State */}
+        {/* Not Found / Sign-In Required State */}
         {!loading && searched && !activeOrder && (
           <div className="bg-[var(--color-brand-surface)] border border-[var(--color-brand-border)] rounded-2xl p-8 sm:p-12 text-center">
             <AlertCircle size={40} className="mx-auto text-amber-500 mb-3" />
             <h3 className="font-heading text-lg font-bold text-[var(--color-brand-chocolate)]">
-              Order #{inputOrderId} Not Found
+              Order #{inputOrderId} {user ? 'Not Found' : 'Requires Verification'}
             </h3>
             <p className="text-xs text-[var(--color-brand-muted)] max-w-sm mx-auto mt-1 mb-5">
-              Please double check the order number from your confirmation email/SMS or pick a sample order above.
+              {user
+                ? 'Please double check the order number from your confirmation receipt or pick a recent order above.'
+                : 'Sign in with the account or verified phone number used for this order to view its live kitchen status.'}
             </p>
-            <Link
-              to="/account?tab=orders"
-              className="px-5 py-2.5 bg-[var(--color-brand-primary)] text-white text-xs font-bold rounded-xl inline-flex items-center gap-1.5 shadow-xs"
-            >
-              View My Account Orders
-            </Link>
+            <div className="flex flex-wrap justify-center gap-3">
+              {!user && (
+                <Link
+                  to={`/login?redirect=/track/${inputOrderId}`}
+                  className="px-5 py-2.5 bg-[var(--color-brand-primary-dark)] hover:bg-[var(--color-brand-chocolate)] text-white text-xs font-bold rounded-xl inline-flex items-center gap-1.5 shadow-xs"
+                >
+                  Sign In to Track Order
+                </Link>
+              )}
+              <Link
+                to="/account?tab=orders"
+                className="px-5 py-2.5 bg-[var(--color-brand-surface-elevated)] hover:bg-[var(--color-brand-cream-dark)] text-[var(--color-brand-chocolate)] border border-[var(--color-brand-border)] text-xs font-bold rounded-xl inline-flex items-center gap-1.5"
+              >
+                View My Account Orders
+              </Link>
+            </div>
           </div>
         )}
 
